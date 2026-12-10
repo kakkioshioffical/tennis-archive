@@ -33,7 +33,7 @@
         v-model="importText"
         class="bk-textarea"
         maxlength="-1"
-        placeholder='粘贴备份 JSON 内容（以 { "app": "网球档案" ... 开头）'
+        placeholder="在此粘贴之前导出的 JSON 备份内容..."
       />
       <view class="ta-btn-primary bk-btn" @tap="handleImport">确认导入并恢复</view>
     </view>
