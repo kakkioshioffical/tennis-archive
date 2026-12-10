@@ -41,9 +41,17 @@
           <text class="td-slider-lbl">打了多久</text>
           <text class="td-slider-val num">{{ authState.isLoggedIn ? durationDisplayText : '0 小时' }}</text>
         </view>
-        <view class="td-ruler-wrap" @tap="onGuestTap">
+        <view
+          class="td-ruler-wrap"
+          @touchstart="onRulerTouchStart"
+          @touchmove.stop.prevent="onRulerTouchMove"
+          @touchend="onRulerTouchEnd"
+          @touchcancel="onRulerTouchEnd"
+          @mousedown="onRulerMouseDown"
+        >
           <view class="td-ruler-visual">
             <view class="td-ruler-line"></view>
+            <view class="td-ruler-fill" :style="{ width: displayBallPercent + '%' }"></view>
             <view class="td-ruler-ticks">
               <view
                 v-for="i in 16"
@@ -52,22 +60,12 @@
                 :class="{ 'is-major': (i - 1) % 4 === 0 }"
               ></view>
             </view>
-            <view class="td-tennis-ball" :style="{ left: ballLeftPercent + '%' }"></view>
+            <view
+              class="td-tennis-ball"
+              :class="{ 'is-dragging': isRulerDragging }"
+              :style="{ left: displayBallPercent + '%' }"
+            ></view>
           </view>
-          <slider
-            class="td-native-slider"
-            :min="15"
-            :max="240"
-            :step="15"
-            :value="durationMinutes"
-            :disabled="!authState.isLoggedIn"
-            activeColor="transparent"
-            backgroundColor="transparent"
-            block-color="transparent"
-            :block-size="28"
-            @changing="onDurationSliderChange"
-            @change="onDurationSliderChange"
-          />
         </view>
       </view>
     </view>
@@ -356,7 +354,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, getCurrentInstance, onBeforeUnmount } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import {
   store,
@@ -596,6 +594,17 @@ const startHour = ref(19)
 const startMinute = ref(0)
 const wheelIndices = ref([30, 19, 0])
 
+const instance = getCurrentInstance()
+const isRulerDragging = ref(false)
+const dragPercent = ref(null)
+let rulerRect = { left: 0, width: 0 }
+let mouseMoveHandler = null
+let mouseUpHandler = null
+
+const displayBallPercent = computed(() =>
+  isRulerDragging.value && dragPercent.value !== null ? dragPercent.value : ballLeftPercent.value
+)
+
 const venueDraft = ref('')
 const amountDraft = ref('')
 const newCatName = ref('')
@@ -708,11 +717,92 @@ function onWheelChange(e) {
   syncDurationAndSlot()
 }
 
-function onDurationSliderChange(e) {
-  if (!requireAuth()) return
-  durationMinutes.value = clampDurationMinutes(e && e.detail ? e.detail.value : 120)
-  syncDurationAndSlot()
+function getTouchClientX(e) {
+  if (!e) return 0
+  if (e.touches && e.touches[0] && typeof e.touches[0].clientX === 'number') {
+    return e.touches[0].clientX
+  }
+  if (e.changedTouches && e.changedTouches[0] && typeof e.changedTouches[0].clientX === 'number') {
+    return e.changedTouches[0].clientX
+  }
+  if (typeof e.clientX === 'number') return e.clientX
+  return 0
 }
+
+function measureRulerRect(cb) {
+  const proxy = instance && instance.proxy ? instance.proxy : instance
+  uni.createSelectorQuery()
+    .in(proxy)
+    .select('.td-ruler-visual')
+    .boundingClientRect((rect) => {
+      if (rect && rect.width > 0) {
+        rulerRect = { left: rect.left, width: rect.width }
+        if (cb) cb(rulerRect)
+      }
+    })
+    .exec()
+}
+
+function updateDurationByClientX(clientX) {
+  if (!rulerRect.width) return
+  const ratio = Math.max(0, Math.min(1, (clientX - rulerRect.left) / rulerRect.width))
+  dragPercent.value = ratio * 100
+  const snapped = clampDurationMinutes(15 + Math.round(ratio * 15) * 15)
+  if (snapped !== durationMinutes.value) {
+    durationMinutes.value = snapped
+    syncDurationAndSlot()
+  }
+}
+
+function onRulerTouchStart(e) {
+  if (!requireAuth()) return
+  isRulerDragging.value = true
+  const x = getTouchClientX(e)
+  if (rulerRect.width > 0) {
+    updateDurationByClientX(x)
+  }
+  measureRulerRect(() => updateDurationByClientX(x))
+}
+
+function onRulerTouchMove(e) {
+  if (!isRulerDragging.value) return
+  updateDurationByClientX(getTouchClientX(e))
+}
+
+function onRulerTouchEnd() {
+  if (!isRulerDragging.value) return
+  isRulerDragging.value = false
+  dragPercent.value = null
+  removeRulerMouseListeners()
+}
+
+function removeRulerMouseListeners() {
+  if (typeof window === 'undefined') return
+  if (mouseMoveHandler) {
+    window.removeEventListener('mousemove', mouseMoveHandler)
+    mouseMoveHandler = null
+  }
+  if (mouseUpHandler) {
+    window.removeEventListener('mouseup', mouseUpHandler)
+    mouseUpHandler = null
+  }
+}
+
+function onRulerMouseDown(e) {
+  if (!requireAuth()) return
+  isRulerDragging.value = true
+  const x = getTouchClientX(e)
+  measureRulerRect(() => updateDurationByClientX(x))
+  if (typeof window !== 'undefined') {
+    removeRulerMouseListeners()
+    mouseMoveHandler = (ev) => updateDurationByClientX(ev.clientX)
+    mouseUpHandler = () => onRulerTouchEnd()
+    window.addEventListener('mousemove', mouseMoveHandler)
+    window.addEventListener('mouseup', mouseUpHandler)
+  }
+}
+
+onBeforeUnmount(() => removeRulerMouseListeners())
 
 function openVenueModal() {
   if (!requireAuth()) return
@@ -1084,15 +1174,18 @@ function handleSave() {
 
 .td-ruler-wrap {
   position: relative;
-  height: 96rpx;
+  height: 112rpx;
   padding: 0 14rpx;
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
 }
 
 .td-ruler-visual {
   position: absolute;
   left: 14rpx;
   right: 14rpx;
-  top: 44rpx;
+  top: 52rpx;
   height: 40rpx;
 }
 
@@ -1104,6 +1197,17 @@ function handleSave() {
   height: 4rpx;
   background: #1C2721;
   border-radius: 4rpx;
+}
+
+.td-ruler-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 6rpx;
+  margin-top: -1rpx;
+  background: #137347;
+  border-radius: 99rpx;
+  transition: width 0.14s ease-out;
 }
 
 .td-ruler-ticks {
@@ -1139,6 +1243,12 @@ function handleSave() {
   background: radial-gradient(circle at 35% 30%, #EAFB8A 0%, #D8F255 55%, #B9D63A 100%);
   box-shadow: 0 4rpx 10rpx rgba(120, 150, 30, 0.35);
   overflow: hidden;
+  transition: left 0.14s ease-out, transform 0.14s ease-out;
+}
+
+.td-tennis-ball.is-dragging {
+  transition: none;
+  transform: scale(1.14);
 }
 
 .td-tennis-ball::before,
@@ -1160,17 +1270,6 @@ function handleSave() {
 .td-tennis-ball::after {
   right: -34rpx;
   top: -8rpx;
-}
-
-.td-native-slider {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 96rpx;
-  margin: 0;
-  padding: 0;
-  opacity: 0;
 }
 
 .sec-ico {
