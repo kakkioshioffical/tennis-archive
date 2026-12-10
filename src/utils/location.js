@@ -225,46 +225,6 @@ export const BUILTIN_TENNIS_VENUES = [
     longitude: 106.726
   },
   {
-    id: 'gy_jingdianshidai_tennis',
-    name: '经典时代网球场',
-    city: '贵阳',
-    address: '贵阳市云岩区中华北路经典时代',
-    latitude: 26.591,
-    longitude: 106.7115
-  },
-  {
-    id: 'gy_pianke_tennis',
-    name: '贵阳片刻(A.M)网球学练馆',
-    city: '贵阳',
-    address: '贵阳市南明区油榨街附近',
-    latitude: 26.5815,
-    longitude: 106.7295
-  },
-  {
-    id: 'gy_zhihuilongcheng_tennis',
-    name: '智慧龙城网球场',
-    city: '贵阳',
-    address: '贵阳市云岩区智慧龙城社区内',
-    latitude: 26.594,
-    longitude: 106.688
-  },
-  {
-    id: 'gy_yutian_tennis',
-    name: '贵州玉田体育运动村',
-    city: '贵阳',
-    address: '贵阳市云岩区北京西路附近',
-    latitude: 26.5845,
-    longitude: 106.696
-  },
-  {
-    id: 'gy_zhiwuyuan_tennis',
-    name: '植物园网球场',
-    city: '贵阳',
-    address: '贵阳市云岩区鹿冲关路植物园内',
-    latitude: 26.572,
-    longitude: 106.701
-  },
-  {
     id: 'gy_qifan_tennis',
     name: '起凡网球俱乐部',
     city: '贵阳',
@@ -273,20 +233,332 @@ export const BUILTIN_TENNIS_VENUES = [
     longitude: 106.7025
   },
   {
-    id: 'gy_yunmanbu_tennis',
-    name: '云漫步网球俱乐部(甘平路店)',
+    id: 'gy_haite_changtong',
+    name: '海特网球长通店',
     city: '贵阳',
-    address: '贵阳市南明区甘平路',
-    latitude: 26.561,
-    longitude: 106.689
+    address: '贵阳市观山湖区长岭街道都匀路30号长通集团内',
+    latitude: 26.6478,
+    longitude: 106.6395
+  },
+  {
+    id: 'gy_saidian_park',
+    name: '赛点体育公园',
+    city: '贵阳',
+    address: '贵阳市观山湖区金朱西路新世界酒店对面',
+    latitude: 26.6525,
+    longitude: 106.6152
+  },
+  {
+    id: 'gy_saidian_hengda',
+    name: '赛点恒大店',
+    city: '贵阳',
+    address: '贵阳市观山湖区恒大中央公园体育综合馆1楼',
+    latitude: 26.641,
+    longitude: 106.6328
+  },
+  {
+    id: 'gy_ledongli',
+    name: '乐动力',
+    city: '贵阳',
+    address: '贵阳市观山湖区宾阳大道',
+    latitude: 26.6285,
+    longitude: 106.6085
+  },
+  {
+    id: 'gy_haite_shuitou',
+    name: '海特网球水投店',
+    city: '贵阳',
+    address: '贵阳市观山湖区宾阳街道石林西路187号',
+    latitude: 26.6238,
+    longitude: 106.6125
+  },
+  {
+    id: 'gy_cmcc_internal',
+    name: '中国移动内部场',
+    city: '贵阳',
+    address: '贵阳市观山湖区观山西路139号（观山西路地铁站A口步行410米）',
+    latitude: 26.6242,
+    longitude: 106.6258
+  },
+  {
+    id: 'gy_yunmanbu_huizhan',
+    name: '云漫步体育网球（会展城校区）',
+    city: '贵阳',
+    address: '贵阳市观山湖区长岭北路1号国际会议会展中心6号馆',
+    latitude: 26.6456,
+    longitude: 106.6472
+  },
+  {
+    id: 'gy_qianwang_club',
+    name: '黔网网球俱乐部',
+    city: '贵阳',
+    address: '贵阳市观山湖区贵阳职业技术学院体育馆2楼',
+    latitude: 26.6365,
+    longitude: 106.6202
+  },
+  {
+    id: 'gy_huatenghui_aoxing',
+    name: '华腾荟（奥兴路店）',
+    city: '贵阳',
+    address: '贵阳市观山湖区奥兴路2号1楼',
+    latitude: 26.6198,
+    longitude: 106.6215
+  },
+  {
+    id: 'gy_ft_karst',
+    name: 'FT网球学练馆（喀斯特广场店）',
+    city: '贵阳',
+    address: '贵阳市观山湖区金阳街道喀斯特城市广场C座负一楼B1-A010号（天恩月子中心楼下）',
+    latitude: 26.6185,
+    longitude: 106.6312
+  },
+  {
+    id: 'gy_ft_jinyuan',
+    name: 'FT网球运动馆（世纪金源大饭店店）',
+    city: '贵阳',
+    address: '贵阳市观山湖区世纪金源大饭店三楼楼顶平台',
+    latitude: 26.6138,
+    longitude: 106.6265
+  },
+  {
+    id: 'gy_jinyang_hotel',
+    name: '金阳大酒店网球场',
+    city: '贵阳',
+    address: '贵阳市观山湖区金阳北路300号（近市政府）',
+    latitude: 26.6492,
+    longitude: 106.6298
+  },
+  {
+    id: 'gy_haoxing_ruili',
+    name: '昊星睿力上城网球场',
+    city: '贵阳',
+    address: '贵阳市观山湖区金阳南路睿力上城14栋负一楼网球场',
+    latitude: 26.6105,
+    longitude: 106.6335
+  },
+  {
+    id: 'gy_now_tennis',
+    name: 'Now tennis就现在网球学练馆',
+    city: '贵阳',
+    address: '贵阳市观山湖区下坝山路53号3号楼',
+    latitude: 26.6312,
+    longitude: 106.642
+  },
+  {
+    id: 'gy_youth_center',
+    name: '贵阳市青少年活动中心网球场',
+    city: '贵阳',
+    address: '贵阳市观山湖区诚信南路106号',
+    latitude: 26.6382,
+    longitude: 106.6378
+  },
+  {
+    id: 'gy_huatenghui_lianhe',
+    name: '华腾荟贵阳联合广场店',
+    city: '贵阳',
+    address: '贵阳市观山湖区毕节路58号联合广场4号楼',
+    latitude: 26.6275,
+    longitude: 106.6362
+  },
+  {
+    id: 'gy_jinrongcheng',
+    name: '金融城网球场',
+    city: '贵阳',
+    address: '贵阳市观山湖区永昌路9号（国际生态会议中心地铁站B口步行250米）',
+    latitude: 26.6435,
+    longitude: 106.6488
+  },
+  {
+    id: 'gy_tepu_club',
+    name: '特普网球俱乐部',
+    city: '贵阳',
+    address: '贵阳市观山湖区下坝山路75号（贵州大学生创业园4号楼）',
+    latitude: 26.6328,
+    longitude: 106.6435
+  },
+  {
+    id: 'gy_pianke_tennis',
+    name: '贵阳片刻网球学练馆',
+    city: '贵阳',
+    address: '贵阳市南明区二戈街道富源北路地铁A口直行右转富兴巷200米处',
+    latitude: 26.5565,
+    longitude: 106.7298
+  },
+  {
+    id: 'gy_yaoyong_zhiwuyuan',
+    name: '贵阳药用植物园网球场',
+    city: '贵阳',
+    address: '贵阳市南明区后巢乡药用植物园',
+    latitude: 26.5492,
+    longitude: 106.7042
   },
   {
     id: 'gy_weirui_tennis',
-    name: '葳蕤网球场',
+    name: '葳蕤网球俱乐部',
     city: '贵阳',
-    address: '贵阳市南明区机场路附近',
-    latitude: 26.558,
-    longitude: 106.742
+    address: '贵阳市南明区龙洞堡大道S85号',
+    latitude: 26.5435,
+    longitude: 106.7685
+  },
+  {
+    id: 'gy_yutian_tennis',
+    name: '贵州玉田体育运动村军体校',
+    city: '贵阳',
+    address: '贵阳市南明区朝阳洞路与玉溪路交叉口西南方向270米左右',
+    latitude: 26.5542,
+    longitude: 106.6952
+  },
+  {
+    id: 'gy_hebin_park',
+    name: '贵阳市河滨公园网球场',
+    city: '贵阳',
+    address: '贵阳市南明区瑞金南路31号',
+    latitude: 26.5712,
+    longitude: 106.7068
+  },
+  {
+    id: 'gy_shuanglong_fitness',
+    name: '贵阳市双龙全民健身中心网球场',
+    city: '贵阳',
+    address: '贵阳市南明区龙洞堡大道',
+    latitude: 26.5468,
+    longitude: 106.7852
+  },
+  {
+    id: 'gy_jingdianshidai_tennis',
+    name: '贵阳南明区经典时代花园网球场',
+    city: '贵阳',
+    address: '贵阳市南明区宝山南路199号',
+    latitude: 26.5785,
+    longitude: 106.7225
+  },
+  {
+    id: 'gy_shuanglong_outdoor',
+    name: '贵阳双龙体育公园室外网球场',
+    city: '贵阳',
+    address: '贵阳市南明区双龙生态体育中心（兴业西路南）',
+    latitude: 26.542,
+    longitude: 106.798
+  },
+  {
+    id: 'gy_qianlingshan_park',
+    name: '黔灵山体育公园网球场',
+    city: '贵阳',
+    address: '贵阳市云岩区中环路西段黔灵山体育公园室内体育馆',
+    latitude: 26.6052,
+    longitude: 106.6895
+  },
+  {
+    id: 'gy_zhihuilongcheng_tennis',
+    name: '智慧龙城网球场',
+    city: '贵阳',
+    address: '贵阳市云岩区花果园中山南路40号附近',
+    latitude: 26.5728,
+    longitude: 106.6925
+  },
+  {
+    id: 'gy_yunmanbu_qianlingshan',
+    name: '贵阳云漫步网球（黔灵山校区）',
+    city: '贵阳',
+    address: '贵阳市云岩区黔春路122号',
+    latitude: 26.5978,
+    longitude: 106.6938
+  },
+  {
+    id: 'gy_likun_hotel',
+    name: '丽昆酒店网球场',
+    city: '贵阳',
+    address: '贵阳市云岩区四光路与粮校路交叉口正西方向77米左右',
+    latitude: 26.6015,
+    longitude: 106.7165
+  },
+  {
+    id: 'gy_gmu_yunyan',
+    name: '贵州医科大学云岩区校区球场',
+    city: '贵阳',
+    address: '贵阳市云岩区北京路9号',
+    latitude: 26.5935,
+    longitude: 106.7178
+  },
+  {
+    id: 'gy_laonian_uni',
+    name: '贵州老年大学网球场（不对外）',
+    city: '贵阳',
+    address: '贵阳市云岩区宅吉路3号',
+    latitude: 26.6068,
+    longitude: 106.7225
+  },
+  {
+    id: 'gy_liuguangmen',
+    name: '贵阳六广门网球场（省体育局）',
+    city: '贵阳',
+    address: '贵阳市云岩区北京路104号',
+    latitude: 26.5922,
+    longitude: 106.7112
+  },
+  {
+    id: 'gy_xinglong_tennis',
+    name: '兴隆网球',
+    city: '贵阳',
+    address: '贵阳市花溪区南二环320号新霸王带皮牛肉粉店（南二环店）',
+    latitude: 26.5268,
+    longitude: 106.6945
+  },
+  {
+    id: 'gy_yunmanbu_tennis',
+    name: '云漫步网球（甘平校区）',
+    city: '贵阳',
+    address: '贵阳市花溪区平桥街道甘平路7号甘平体育公园',
+    latitude: 26.5195,
+    longitude: 106.6882
+  },
+  {
+    id: 'gy_gzu_east',
+    name: '贵州大学东校区网球场',
+    city: '贵阳',
+    address: '贵阳市花溪区万达路与航天路交叉口西南方向352米左右',
+    latitude: 26.4458,
+    longitude: 106.6785
+  },
+  {
+    id: 'gy_huaxi_yingbin',
+    name: '花溪迎宾馆网球场',
+    city: '贵阳',
+    address: '贵阳市花溪区花冠路与迎宾路交叉口西北方向328米左右',
+    latitude: 26.4325,
+    longitude: 106.6845
+  },
+  {
+    id: 'gy_power_xiaohe',
+    name: '贵阳供电局职工网球场（小河，不对外）',
+    city: '贵阳',
+    address: '贵阳市花溪区新业路26号',
+    latitude: 26.5152,
+    longitude: 106.7015
+  },
+  {
+    id: 'gy_yunmanbu_shuijin',
+    name: '贵阳云漫步网球（水锦花都校区）',
+    city: '贵阳',
+    address: '贵阳市乌当区松溪路18号水锦花都三期体育中心',
+    latitude: 26.6352,
+    longitude: 106.7525
+  },
+  {
+    id: 'gy_weilaifangzhou',
+    name: '未来方舟新坦途体育公园网球场',
+    city: '贵阳',
+    address: '贵阳市乌当区贵阳新坦途汽车文化广场东南（东二环西）',
+    latitude: 26.6185,
+    longitude: 106.7488
+  },
+  {
+    id: 'gy_dikuang_gym',
+    name: '贵州地矿体育馆',
+    city: '贵阳',
+    address: '贵阳市乌当区燕山大道1号燕山雅筑1栋1单元负1层5号东南方向120米',
+    latitude: 26.6328,
+    longitude: 106.7568
   }
 ]
 
@@ -765,9 +1037,9 @@ export async function queryVenuesByLocation({
         return name.includes(target) || address.includes(target) || itemCity.includes(target)
       })
 
-  // 按距离升序，返回前 16 条
+  // 按距离升序，返回前 50 条
   filtered.sort((a, b) => a.distanceMeters - b.distanceMeters)
-  const venues = filtered.slice(0, 16)
+  const venues = filtered.slice(0, 50)
 
   return {
     venues,
