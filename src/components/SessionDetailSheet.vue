@@ -31,7 +31,13 @@
 
       <view v-if="session.venue" class="sd-row">
         <text class="sd-row-lbl">球场地点</text>
-        <text class="sd-row-val">{{ session.venue }}</text>
+        <view class="sd-venue-right">
+          <view class="sd-venue-texts">
+            <text class="sd-row-val">{{ session.venue }}</text>
+            <text v-if="session.venueAddress" class="sd-venue-addr">{{ session.venueAddress }}</text>
+          </view>
+          <view v-if="hasCoords" class="sd-map-badge" @tap="openVenueInMap">查看地图 ›</view>
+        </view>
       </view>
 
       <view v-if="expenseItems.length" class="sd-block">
@@ -107,6 +113,29 @@ const moodInfo = computed(() => {
   if (!props.session || !props.session.mood) return null
   return MOOD_OPTIONS.find((m) => m.key === props.session.mood) || null
 })
+
+const hasCoords = computed(
+  () =>
+    !!props.session &&
+    typeof props.session.venueLat === 'number' &&
+    typeof props.session.venueLng === 'number'
+)
+
+function openVenueInMap() {
+  if (!hasCoords.value) return
+  if (typeof uni.openLocation !== 'function') return
+  uni.openLocation({
+    latitude: Number(props.session.venueLat),
+    longitude: Number(props.session.venueLng),
+    name: props.session.venue || '网球场',
+    address: props.session.venueAddress || '',
+    fail: () =>
+      uni.showToast({
+        title: props.session.venueAddress || props.session.venue,
+        icon: 'none'
+      })
+  })
+}
 
 function onEdit() {
   if (!props.session) return
@@ -214,6 +243,36 @@ function onDelete() {
   font-size: 27rpx;
   font-weight: 600;
   color: #16211B;
+}
+
+.sd-venue-right {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  max-width: 70%;
+}
+
+.sd-venue-texts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4rpx;
+}
+
+.sd-venue-addr {
+  font-size: 22rpx;
+  color: #7D8A83;
+  text-align: right;
+}
+
+.sd-map-badge {
+  background: #EAF5EE;
+  color: #137347;
+  font-size: 22rpx;
+  font-weight: 600;
+  padding: 8rpx 18rpx;
+  border-radius: 99rpx;
+  flex-shrink: 0;
 }
 
 .sd-block {

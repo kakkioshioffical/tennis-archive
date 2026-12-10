@@ -1,7 +1,7 @@
 import { reactive } from 'vue'
 import { authState, GUEST_UID } from './auth'
 
-export const APP_VERSION = '1.0.2'
+export const APP_VERSION = '1.0.3'
 export const LEGACY_STORAGE_KEY = 'TENNIS_ARCHIVE_STORE_V1'
 
 export function getStorageKeyForUser(uid = authState.currentUid) {

@@ -2,8 +2,8 @@
     "name": "网球档案",
     "appid": "",
     "description": "每一次上场，都是更好的自己 — 个人网球生活与装备数据档案小程序",
-    "versionName": "1.0.2",
-    "versionCode": "102",
+    "versionName": "1.0.3",
+    "versionCode": "103",
     "transformPx": false,
     "h5": {
         "title": "网球档案",
@@ -20,7 +20,16 @@
             "minified": true
         },
         "usingComponents": true,
-        "lazyCodeLoading": "requiredComponents"
+        "lazyCodeLoading": "requiredComponents",
+        "permission": {
+            "scope.userLocation": {
+                "desc": "用于定位附近网球场并在地图上选择打球地点"
+            }
+        },
+        "requiredPrivateInfos": [
+            "getLocation",
+            "chooseLocation"
+        ]
     },
     "uniStatistics": {
         "enable": false

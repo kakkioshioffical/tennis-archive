@@ -241,34 +241,14 @@
       </view>
     </view>
 
-    <!-- 2. Venue Picker Sheet -->
-    <view v-if="showVenueSheet" class="ta-mask" @tap="showVenueSheet = false">
-      <view class="ta-sheet" @tap.stop>
-        <view class="ta-sheet-handle"></view>
-        <view class="sh-title">选择或输入球场地点</view>
-        <view class="input-box-row">
-          <input
-            v-model="venueDraft"
-            class="sh-input"
-            placeholder="输入城市或网球场名称..."
-            confirm-type="done"
-          />
-          <view class="ta-btn-primary sh-mini-btn" @tap="confirmVenueDraft">确定</view>
-        </view>
-        <view class="sh-sec-lbl">常用球场</view>
-        <view class="chip-wrap">
-          <view
-            v-for="v in venueSuggestions"
-            :key="v"
-            class="opt-chip"
-            :class="{ 'is-sel': form.venue === v }"
-            @tap="selectVenue(v)"
-          >
-            📍 {{ v }}
-          </view>
-        </view>
-      </view>
-    </view>
+    <!-- 2. Venue Map Sheet -->
+    <VenueMapSheet
+      :visible="showVenueSheet"
+      :currentVenue="form.venue"
+      :historyVenues="historyVenuesList"
+      @close="showVenueSheet = false"
+      @select="onSelectVenueFromMap"
+    />
 
     <!-- 3. Play Type Sheet -->
     <view v-if="showTypeSheet" class="ta-mask" @tap="showTypeSheet = false">
@@ -440,6 +420,7 @@ import {
 } from '../../utils/store'
 import { UI_ICONS, CATEGORY_ICONS, getRacketSvg } from '../../utils/icons'
 import { authState, requireAuth } from '../../utils/auth'
+import VenueMapSheet from '../../components/VenueMapSheet.vue'
 
 const sys = uni.getSystemInfoSync ? uni.getSystemInfoSync() : { statusBarHeight: 20 }
 const statusBarPx = Math.max(16, sys.statusBarHeight || 20)
@@ -454,6 +435,9 @@ const form = reactive({
   duration: 2,
   calories: 1029,
   venue: '',
+  venueAddress: '',
+  venueLat: null,
+  venueLng: null,
   playType: '',
   slot: '',
   expenses: {},
@@ -482,6 +466,9 @@ function resetForm() {
   form.date = getTodayStr()
   form.duration = 2
   form.venue = ''
+  form.venueAddress = ''
+  form.venueLat = null
+  form.venueLng = null
   form.playType = ''
   form.slot = ''
   form.expenses = {}
@@ -514,6 +501,9 @@ onShow(() => {
       form.duration = target.isExpenseOnly ? 0 : Number(target.duration || 2)
       form.calories = Number(target.calories || 0)
       form.venue = target.venue || ''
+      form.venueAddress = target.venueAddress || ''
+      form.venueLat = typeof target.venueLat === 'number' ? target.venueLat : null
+      form.venueLng = typeof target.venueLng === 'number' ? target.venueLng : null
       form.playType = target.playType || ''
       form.slot = target.slot || ''
       form.expenses = JSON.parse(JSON.stringify(target.expenses || {}))
@@ -551,10 +541,9 @@ const shortSlot = computed(() => {
   return form.slot.split(' ')[0]
 })
 
-const venueSuggestions = computed(() => {
-  const fromHistory = store.sessions.map((s) => s.venue).filter(Boolean)
-  return [...new Set([...fromHistory, ...PRESET_VENUES])].slice(0, 8)
-})
+const historyVenuesList = computed(() =>
+  [...new Set(store.sessions.map((s) => s.venue).filter(Boolean))].slice(0, 8)
+)
 
 const quickAmounts = computed(() => {
   if (!activeCategory.value) return [50, 100, 180, 240, 300, 400]
@@ -664,14 +653,12 @@ function openCaloriesEdit() {
   })
 }
 
-function selectVenue(v) {
-  form.venue = v
-  venueDraft.value = v
-  showVenueSheet.value = false
-}
-
-function confirmVenueDraft() {
-  form.venue = venueDraft.value.trim()
+function onSelectVenueFromMap(poi) {
+  if (!poi) return
+  form.venue = poi.name || ''
+  form.venueAddress = poi.address || ''
+  form.venueLat = typeof poi.latitude === 'number' && !isNaN(poi.latitude) ? poi.latitude : null
+  form.venueLng = typeof poi.longitude === 'number' && !isNaN(poi.longitude) ? poi.longitude : null
   showVenueSheet.value = false
 }
 
@@ -783,6 +770,9 @@ function reuseLastSession() {
   form.isExpenseOnly = false
   form.duration = Number(last.duration || 2)
   form.venue = last.venue || ''
+  form.venueAddress = last.venueAddress || ''
+  form.venueLat = typeof last.venueLat === 'number' ? last.venueLat : null
+  form.venueLng = typeof last.venueLng === 'number' ? last.venueLng : null
   form.playType = last.playType || ''
   form.slot = last.slot || ''
   form.expenses = JSON.parse(JSON.stringify(last.expenses || {}))
@@ -808,6 +798,9 @@ function handleSave() {
     duration: form.isExpenseOnly ? 0 : form.duration,
     calories: form.isExpenseOnly ? 0 : form.calories,
     venue: form.venue || (form.isExpenseOnly ? '装备/日常网球支出' : '网球场'),
+    venueAddress: form.isExpenseOnly ? '' : form.venueAddress,
+    venueLat: form.isExpenseOnly ? null : form.venueLat,
+    venueLng: form.isExpenseOnly ? null : form.venueLng,
     playType: form.isExpenseOnly ? '单独支出' : (form.playType || '对拉练习'),
     slot: form.isExpenseOnly ? '' : form.slot,
     expenses: JSON.parse(JSON.stringify(form.expenses)),
