@@ -45,9 +45,14 @@
 
     <!-- Duration Selector Card -->
     <view v-if="!form.isExpenseOnly" class="ta-card dur-card">
-      <view class="dur-label">
-        <image :src="UI_ICONS.clockGreen" class="sec-ico" mode="aspectFit" />
-        <text class="card-title">上场时长</text>
+      <view class="dur-head">
+        <view class="dur-label">
+          <image :src="UI_ICONS.clockGreen" class="sec-ico" mode="aspectFit" />
+          <text class="card-title">上场时长</text>
+        </view>
+        <view class="dur-slot-link" @tap="openSlotModal">
+          <text>{{ shortSlot ? shortSlot + ' ›' : '设置起止时间 ›' }}</text>
+        </view>
       </view>
       <view class="dur-pills">
         <view
@@ -275,16 +280,43 @@
       title="选择打球时段"
       @close="showSlotSheet = false"
     >
-      <view class="chip-grid">
+      <view class="tr-cards">
+        <picker mode="time" :value="startTimeDraft" @change="onStartTimeChange" class="tr-picker">
+          <view class="tr-card">
+            <text class="tr-card-lbl">开始时间</text>
+            <text class="tr-card-val num">{{ startTimeDraft }}</text>
+          </view>
+        </picker>
+        <text class="tr-sep">至</text>
+        <picker mode="time" :value="endTimeDraft" @change="onEndTimeChange" class="tr-picker">
+          <view class="tr-card">
+            <text class="tr-card-lbl">结束时间</text>
+            <text class="tr-card-val num">{{ endTimeDraft }}</text>
+          </view>
+        </picker>
+      </view>
+
+      <view class="tr-summary" :class="{ 'is-invalid': !slotRangeValid }">
+        <text v-if="slotRangeValid">联动上场时长：{{ slotRangeHours }} 小时</text>
+        <text v-else>结束时间需晚于开始时间</text>
+      </view>
+
+      <view class="sh-sec-lbl">快捷推算结束时间</view>
+      <view class="tr-quick-row">
         <view
-          v-for="sl in TIME_SLOTS"
-          :key="sl"
-          class="opt-chip"
-          :class="{ 'is-sel': form.slot === sl }"
-          @tap="selectSlot(sl)"
+          v-for="h in QUICK_DURATION_OFFSETS"
+          :key="h"
+          class="opt-chip num"
+          :class="{ 'is-sel': slotRangeHours === h }"
+          @tap="applyQuickEndOffset(h)"
         >
-          {{ sl }}
+          +{{ h }}h
         </view>
+      </view>
+
+      <view class="tr-actions">
+        <view class="tr-btn-ghost" @tap="clearSlotSelection">清空时段</view>
+        <view class="ta-btn-primary tr-btn-main" @tap="confirmTimeRange">确认时段</view>
       </view>
     </BottomSheet>
 
@@ -452,6 +484,40 @@ const customCaloriesOverride = ref(false)
 
 const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del']
 
+const QUICK_DURATION_OFFSETS = [1, 1.5, 2, 2.5, 3]
+
+function parseTimeToMinutes(timeStr) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(timeStr || '').trim())
+  if (!m) return null
+  const h = Number(m[1])
+  const min = Number(m[2])
+  if (h < 0 || h > 23 || min < 0 || min > 59) return null
+  return h * 60 + min
+}
+
+function formatMinutesToTime(totalMinutes) {
+  const clamped = Math.min(23 * 60 + 59, Math.max(0, Math.round(Number(totalMinutes) || 0)))
+  const h = Math.floor(clamped / 60)
+  const m = clamped % 60
+  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0')
+}
+
+function parseSlotRange(slotStr) {
+  const m = /^(\d{1,2}:\d{2})-(\d{1,2}:\d{2})$/.exec(String(slotStr || '').trim())
+  if (!m) return null
+  return { start: m[1], end: m[2] }
+}
+
+function calcRangeDurationHours(startStr, endStr) {
+  const startMin = parseTimeToMinutes(startStr)
+  const endMin = parseTimeToMinutes(endStr)
+  if (startMin === null || endMin === null) return 0
+  const diff = endMin - startMin
+  if (diff <= 0) return 0
+  const h = diff / 60
+  return Math.round(h * 10) / 10
+}
+
 const form = reactive({
   date: getTodayStr(),
   duration: 2,
@@ -554,12 +620,18 @@ const activeCategory = ref(null)
 const venueDraft = ref('')
 const amountDraft = ref('')
 const newCatName = ref('')
+const startTimeDraft = ref('19:00')
+const endTimeDraft = ref('21:00')
 
 const isToday = computed(() => form.date === getTodayStr())
 const isCustomDuration = computed(() => ![1, 2, 3].includes(Number(form.duration)))
 
+const slotRangeHours = computed(() => calcRangeDurationHours(startTimeDraft.value, endTimeDraft.value))
+const slotRangeValid = computed(() => slotRangeHours.value > 0)
+
 const shortSlot = computed(() => {
   if (!form.slot) return ''
+  if (parseSlotRange(form.slot)) return form.slot
   return form.slot.split(' ')[0]
 })
 
@@ -628,7 +700,63 @@ function openTypeModal() {
 
 function openSlotModal() {
   if (!requireAuth()) return
+  const range = parseSlotRange(form.slot)
+  if (range) {
+    startTimeDraft.value = range.start
+    endTimeDraft.value = range.end
+  } else {
+    startTimeDraft.value = '19:00'
+    endTimeDraft.value = formatMinutesToTime(19 * 60 + Math.round((form.duration || 2) * 60))
+  }
   showSlotSheet.value = true
+}
+
+function syncSlotFromDuration(durationHours) {
+  if (!durationHours || durationHours <= 0) return
+  const range = parseSlotRange(form.slot)
+  const start = range ? range.start : '19:00'
+  const startMin = parseTimeToMinutes(start)
+  if (startMin === null) return
+  const end = formatMinutesToTime(startMin + Math.round(durationHours * 60))
+  if (parseTimeToMinutes(end) > startMin) {
+    form.slot = start + '-' + end
+  }
+}
+
+function onStartTimeChange(e) {
+  startTimeDraft.value = e.detail.value
+  const hours = slotRangeHours.value || form.duration || 2
+  const startMin = parseTimeToMinutes(startTimeDraft.value)
+  if (startMin === null) return
+  endTimeDraft.value = formatMinutesToTime(startMin + Math.round(hours * 60))
+}
+
+function onEndTimeChange(e) {
+  endTimeDraft.value = e.detail.value
+}
+
+function applyQuickEndOffset(hours) {
+  const startMin = parseTimeToMinutes(startTimeDraft.value)
+  if (startMin === null) return
+  endTimeDraft.value = formatMinutesToTime(startMin + Math.round(hours * 60))
+}
+
+function confirmTimeRange() {
+  if (!slotRangeValid.value) {
+    uni.showToast({ title: '结束时间需晚于开始时间', icon: 'none' })
+    return
+  }
+  form.slot = startTimeDraft.value + '-' + endTimeDraft.value
+  form.duration = slotRangeHours.value
+  if (!customCaloriesOverride.value) {
+    form.calories = calcDefaultCalories(form.duration, form.playType)
+  }
+  showSlotSheet.value = false
+}
+
+function clearSlotSelection() {
+  form.slot = ''
+  showSlotSheet.value = false
 }
 
 function openCategoryModal() {
@@ -647,6 +775,7 @@ function selectPresetDuration(h) {
   if (!customCaloriesOverride.value) {
     form.calories = calcDefaultCalories(h, form.playType)
   }
+  syncSlotFromDuration(form.duration)
 }
 
 function applyCustomDuration(d) {
@@ -654,6 +783,7 @@ function applyCustomDuration(d) {
   if (!customCaloriesOverride.value) {
     form.calories = calcDefaultCalories(d, form.playType)
   }
+  syncSlotFromDuration(form.duration)
   showCustomDurationModal.value = false
 }
 
@@ -944,11 +1074,25 @@ function handleSave() {
   justify-content: space-between;
 }
 
+.dur-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
 .dur-label {
   display: flex;
   align-items: center;
   gap: 12rpx;
   flex-shrink: 0;
+}
+
+.dur-slot-link {
+  font-size: 24rpx;
+  color: #1A7A4C;
+  font-weight: 600;
+  padding: 6rpx 4rpx;
 }
 
 .sec-ico {
@@ -1544,5 +1688,93 @@ function handleSave() {
   padding: 20rpx 24rpx;
   font-size: 27rpx;
   color: #16211B;
+}
+
+/* Time Range Picker */
+.tr-cards {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.tr-picker {
+  flex: 1;
+}
+
+.tr-card {
+  background: #F3F8F5;
+  border: 2rpx solid #DCE7E0;
+  border-radius: 22rpx;
+  padding: 22rpx 20rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.tr-card-lbl {
+  font-size: 23rpx;
+  color: #7E8B84;
+}
+
+.tr-card-val {
+  font-size: 44rpx;
+  font-weight: 800;
+  color: #16211B;
+}
+
+.tr-sep {
+  font-size: 26rpx;
+  color: #7E8B84;
+  flex-shrink: 0;
+}
+
+.tr-summary {
+  margin-top: 22rpx;
+  padding: 18rpx 24rpx;
+  border-radius: 18rpx;
+  background: #EAF6EE;
+  color: #137347;
+  font-size: 26rpx;
+  font-weight: 600;
+  text-align: center;
+}
+
+.tr-summary.is-invalid {
+  background: #FDECEC;
+  color: #D64545;
+}
+
+.tr-quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+}
+
+.tr-actions {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  margin-top: 32rpx;
+}
+
+.tr-btn-ghost {
+  flex: 1;
+  height: 90rpx;
+  border-radius: 999rpx;
+  background: #F0F4F2;
+  color: #4A574F;
+  font-size: 29rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tr-btn-main {
+  flex: 1.4;
+  margin-top: 0;
+  height: 90rpx;
+  font-size: 30rpx;
 }
 </style>

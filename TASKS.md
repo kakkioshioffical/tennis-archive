@@ -1,85 +1,59 @@
-# 网球档案小程序 v1.0.4.3 架构设计与任务拆解
+# 网球档案小程序：自由起止时间选择器 + 上场时长与时段双向联动 架构设计与任务拆解
 
-> 需求目标：新建 `1.0.4.3` 版本，修复「我的」页面中名片、网球人格、个人档案、设置以及「数据」页支出构成、记录详情、日历、装备编辑等底部弹窗**无法下拉关闭**的 Bug，并为所有此类弹窗统一加上**防穿透全屏遮罩**，确保弹窗打开时无法滚动或误操作弹窗后方的底层页面，完成后推送至 Git 仓库（含 `v1.0.4.3` 标签）。
+> 需求目标：将打球时段替换为自由选择起止时间的控件，并将「上场时长」与「打球时段」实现双向自动联动，让记录流程更顺手易用，完成后推送至 Git 仓库。
 
 ---
 
-## 一、问题根因与架构设计
+## 一、架构设计
 
-### 1.1 问题根因
-1. **缺少下拉关闭手势**：现有底部弹窗仅有静态装饰条 `.ta-sheet-handle`，未绑定 `touchstart / touchmove / touchend` 下拉追踪与阈值关闭逻辑，导致用户下拉手势完全无响应。
-2. **缺少遮罩穿透拦截**：现有 `.ta-mask` 未绑定 `@touchmove.stop.prevent`（小程序 `catchtouchmove`），在微信小程序与移动端打开弹窗后，滑动遮罩或弹窗边缘仍会触发底层页面滚动与交互。
+### 1.1 双向联动规则（`src/pages/record/index.vue`）
+1. **选「上场时长」→ 自动联动「打球时段」**：
+   - 点击 `1小时 / 2小时 / 3小时` 或自定义时长（`0.5h ~ 4h`）时：
+     - 若当前 `form.slot` 已是 `HH:mm-HH:mm`（如 `19:00-21:00`），保留开始时间 `19:00`，**自动顺延/调整结束时间**为 `开始时间 + 新时长`（如选 1.5 小时 → 自动变为 `19:00-20:30`）；
+     - 若当前 `form.slot` 为空，自动按合理默认开始时间（如 `19:00`）+ 所选时长生成初始时段（如 `19:00-21:00`），让用户无需重复输入。
+2. **选「起止时间」→ 自动联动「上场时长」与「预计消耗」**：
+   - 在「选择打球时段」`<BottomSheet>` 中：
+     - 使用双栏原生 `<picker mode="time">` 自由选择 **开始时间** 与 **结束时间**（`00:00` ~ `23:59`）；
+     - 修改**开始时间**时，智能保持当前时长自动推算**结束时间**（省去二次调整）；修改**结束时间**时实时重算时长；
+     - 提供 `+1h / +1.5h / +2h / +2.5h / +3h` 快捷时长推算胶囊；
+     - 点击「确认时段」后：保存 `form.slot = 'HH:mm-HH:mm'`，**自动同步更新 `form.duration`**（精确到 0.1h/0.5h）并同步重算预计消耗千卡（未手动覆盖时），时长卡片对应高亮态同步切换。
+3. **入口整合与视觉优化**：
+   - 在「上场时长」卡片右上角新增联动时段快捷入口（展示 `19:00-21:00 ›` 或 `设置起止时间 ›`），点击直达起止时间弹窗；
+   - 4 列元数据卡「时段」栏同步显示 `19:00-21:00`（旧记录如 `晚上 (18-23)` 保持向后兼容显示 `晚上`）。
 
-### 1.2 统一架构方案：通用底部抽屉组件 `src/components/BottomSheet.vue`
-抽离统一组件 `src/components/BottomSheet.vue`，一次解决所有同类弹窗的下拉关闭、遮罩锁定与内部滚动问题：
-- **Props**：
-  - `visible: Boolean`（控制显示）
-  - `title: String`（可选标题）
-  - `showClose: Boolean`（默认 `true`，右上角 `✕` 关闭按钮）
-  - `maxHeight: String`（默认 `'86vh'`）
-- **Emits**：`['close']`
-- **核心能力**：
-  1. **防穿透全屏遮罩**：根节点 `.bs-mask` 固定 `position: fixed; inset: 0; z-index: 2500; background: rgba(12, 26, 19, 0.58); backdrop-filter: blur(4px);`，绑定 `@tap="handleClose"` 与 `@touchmove.stop.prevent`，弹窗打开时彻底锁死底层页面点击与滚动。
-  2. **跟手下拉关闭**：
-     - 顶部拖拽区（含 `.bs-handle` 与可选标题栏）绑定 `@touchstart / @touchmove.stop.prevent / @touchend / @touchcancel`（同时在内容区顶部未滚动时也支持下拉关闭）；
-     - 实时计算纵向位移 `dragOffsetY`，跟手施加 `transform: translateY(${dragOffsetY}px)`；
-     - 松手时若向下拖拽 `>= 70px` 或快速下划（`>= 35px` 且耗时 `< 220ms`）立即触发 `emit('close')`，否则平滑回弹至 `0`。
-  3. **内部独立滚动**：内容区使用 `<scroll-view scroll-y class="bs-body">`，保证长表单/长列表在抽屉内顺畅滚动且绝不穿透到底层页面。
-
-### 1.3 版本号同步
-- `package.json`：`version: "1.0.4-3"`
-- `src/manifest.json`：`versionName: "1.0.4.3"`、`versionCode: "1043"`
-- `src/utils/store.js`：`APP_VERSION = '1.0.4.3'`
+### 1.2 时间计算辅助函数（`src/pages/record/index.vue`）
+- `parseTimeToMinutes(timeStr): number | null`
+- `formatMinutesToTime(totalMinutes): string`（自动钳制在 `00:00 ~ 23:59`）
+- `parseSlotRange(slotStr): { start: string, end: string } | null`
+- `calcRangeDurationHours(startStr, endStr): number`（返回保留 1 位小数的小时数，结束 <= 开始返回 `0`）
+- `syncSlotFromDuration(durationHours)`: 根据最新时长自动同步 `form.slot` 的结束时间（保留原开始时间或默认 `19:00`）
 
 ---
 
 ## 二、任务拆解与验收标准
 
-### Task 1：升级版本号至 v1.0.4.3 并新建通用 `<BottomSheet>` 组件
+### Task 1：实现自由起止时间选择器与上场时长/时段双向联动
 - **涉及文件**：
-  - `package.json`、`src/manifest.json`、`src/utils/store.js`
-  - `src/components/BottomSheet.vue`（新建）
+  - `src/pages/record/index.vue`
+- **核心改动**：
+  - 实现上述时间辅助函数与 `syncSlotFromDuration(dur)`；
+  - 在 `selectPresetDuration(h)` 与 `applyCustomDuration(d)` 中调用 `syncSlotFromDuration`，实现「改时长 → 自动更新时段」；
+  - 改造「选择打球时段」`<BottomSheet>` 为双栏 `<picker mode="time">` 起止时间选择控件 + 快捷时长推算胶囊 + 实时时长/合法性提示 + 清空/确认按钮；
+  - `confirmTimeRange()` 写入 `form.slot = start + '-' + end` 并同步更新 `form.duration` 与 `form.calories`，实现「改时段 → 自动更新时长与消耗」；
+  - 「上场时长」卡片头部右侧新增联动时段快捷胶囊，点击打开起止时间弹窗；
+  - `shortSlot` 兼容 `HH:mm-HH:mm`（原样显示）与历史旧格式；遵守 WXML 规范（无嵌套双引号、无 `*` 选择器）。
 - **验收标准**：
-  - 版本号同步更新为 `1.0.4.3` / `1043` / `1.0.4-3`；
-  - `BottomSheet.vue` 具备全屏防穿透遮罩（`@touchmove.stop.prevent`、`z-index: 2500`）、顶部把手与标题栏跟手下拉关闭（阈值 `>= 70px` 或快划 `>= 35px`）、点击遮罩关闭、右上角 `✕` 关闭及内部 `<scroll-view scroll-y>` 滚动；符合 WXML 规范（无嵌套双引号、无 `*` 选择器）。
+  - 点选 `1小时` / `2小时` / `3小时` 或自定义时长时，时段栏自动同步更新起止时间（如 `19:00-20:00` / `19:00-21:00` / `19:00-22:00`）；
+  - 在起止时间弹窗修改起止时间或点选 `+1.5h` 后确认，上场时长胶囊与预计消耗千卡自动同步更新为 `1.5h` 及对应卡路里；
+  - 保存记录后，首页与详情页正确显示 `HH:mm-HH:mm` 时段与对应时长。
 - **状态**：`[x] 已完成`
 
-### Task 2：改造「我的」页面 4 个核心弹窗接入 `<BottomSheet>`
-- **涉及文件**：
-  - `src/pages/profile/index.vue`
-- **覆盖弹窗**：
-  - 个人档案编辑弹窗（`showEditSheet`）
-  - 网球人格弹窗（`showPersonaSheet`）
-  - 球员名片弹窗（`showCardModal`）
-  - 设置与关于弹窗（`showSettingsSheet`）
-- **验收标准**：
-  - 4 个弹窗全部具备全屏暗色防穿透遮罩、跟手下拉关闭、点击遮罩关闭与 `✕` 关闭按钮；弹窗打开时底层页面不可滚动、不可点击。
-- **状态**：`[x] 已完成`
-
-### Task 3：改造「数据」页支出构成弹窗、记录详情与日历弹窗、装备编辑弹窗接入 `<BottomSheet>`
-- **涉及文件**：
-  - `src/pages/stats/index.vue`（`showExpenseModal` 支出构成弹窗）
-  - `src/components/SessionDetailSheet.vue`（单场/支出记录详情弹窗）
-  - `src/components/CalendarSheet.vue`（打球日历弹窗）
-  - `src/pages/equipment/index.vue`（球拍编辑弹窗 `showSheet`）
-- **验收标准**：
-  - 上述所有弹窗均支持下拉关闭、点击遮罩关闭且遮罩阻断底层页面一切操作与滚动，原有业务功能完全保留。
-- **状态**：`[x] 已完成`
-
-### Task 4：为「记录」页各类选择弹窗与地图选场/登录弹窗补齐遮罩防穿透
-- **涉及文件**：
-  - `src/pages/record/index.vue`（自定义时长、打球类型、时段、支出金额键盘、分类管理、本场感受共 6 个 `.ta-mask` 弹窗补齐 `@touchmove.stop.prevent` 与下拉关闭支持）
-  - `src/components/VenueMapSheet.vue`、`src/components/WeChatLoginSheet.vue`（`.ta-mask` 补齐 `@touchmove.stop.prevent`）
-- **验收标准**：
-  - 全应用所有底部弹窗打开时均无法滚动或操作后方页面。
-- **状态**：`[x] 已完成`
-
-### Task 5：微信小程序构建校验、浏览器端到端 QA 与 Git 推送发布
+### Task 2：微信小程序构建校验、浏览器端到端 QA 与 Git 推送
 - **验证项**：
   1. `npm run build:mp-weixin` + WXML / JSON / WXSS 静态校验；
-  2. 浏览器端到端 QA（移动端视口 `375×812`）：
-     - 在「我的」页依次打开**球员名片、网球人格、个人档案、设置**弹窗，验证遮罩覆盖全屏（底层无法点击）、模拟下拉手势可成功关闭弹窗、点击遮罩与 `✕` 均可关闭；
-     - 在「数据」页打开**支出构成弹窗**，验证遮罩与下拉关闭正常；
-     - 0 JS 控制台报错。
-  3. 更新 `TASKS.md`、提交代码、打标签 `v1.0.4.3` 并推送至 `origin main --tags`。
+  2. 浏览器端到端 QA（移动端 `375×812`）：
+     - 点选 `3小时` 验证时段自动联动更新为 `19:00-22:00`；
+     - 打开时段弹窗，点选 `+1.5h`（变为 `19:00-20:30`，实时时长 `1.5 小时`），点击「确认时段」，验证上场时长自动切为 `1.5h`、预计消耗同步更新、时段格显示 `19:00-20:30`；
+     - 保存本场记录并验证成功、0 JS 报错；
+  3. 更新 `TASKS.md`、提交代码并推送至 `origin main`。
 - **状态**：`[x] 已完成`
