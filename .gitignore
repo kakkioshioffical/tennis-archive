@@ -24,3 +24,5 @@ dist/build/*
 *.njsproj
 *.sln
 *.sw?
+.aider*
+__pycache__/

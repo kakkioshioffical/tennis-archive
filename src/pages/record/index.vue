@@ -120,7 +120,7 @@
               <image :src="CATEGORY_ICONS[cat.iconKey] || CATEGORY_ICONS.other" class="cat-img" mode="aspectFit" />
             </view>
             <text class="cat-name">{{ cat.name }}</text>
-            <text class="cat-amt num">¥{{ Number(form.expenses[cat.id] || 0) }}</text>
+            <text class="cat-amt num">¥{{ formatAmount(form.expenses[cat.id]) }}</text>
           </view>
 
           <!-- Manage / Add Category -->
@@ -198,7 +198,7 @@
     <!-- Total Summary Card -->
     <view class="ta-card total-card">
       <text class="card-title">本场合计</text>
-      <text class="total-amt num">¥{{ formatMoney(totalAmount) }}</text>
+      <text class="total-amt num">¥{{ formatAmount(totalAmount) }}</text>
     </view>
 
     <!-- Primary Save Button -->
@@ -299,16 +299,13 @@
       <view class="ta-sheet" @tap.stop>
         <view class="ta-sheet-handle"></view>
         <view class="sh-title">记录「{{ activeCategory.name }}」支出</view>
-        <view class="amt-input-wrap">
-          <text class="amt-prefix num">¥</text>
-          <input
-            v-model="amountDraft"
-            type="digit"
-            class="amt-input num"
-            placeholder="0"
-            focus
-          />
-          <text v-if="amountDraft" class="amt-clear" @tap="amountDraft = ''">清零</text>
+        <view class="amt-display-bar">
+          <view class="amt-display-left">
+            <text class="amt-prefix num">¥</text>
+            <text class="amt-value num" :class="{ 'is-placeholder': !amountDraft }">{{ amountDraft || '0' }}</text>
+            <view class="amt-caret"></view>
+          </view>
+          <view v-if="amountDraft" class="amt-clear-btn" @tap="onKeypadPress('clear')">清零</view>
         </view>
         <view class="sh-sec-lbl">快捷金额</view>
         <view class="chip-grid">
@@ -316,9 +313,20 @@
             v-for="q in quickAmounts"
             :key="q"
             class="opt-chip num"
+            :class="{ 'is-sel': amountDraft === String(q) }"
             @tap="amountDraft = String(q)"
           >
             ¥{{ q }}
+          </view>
+        </view>
+        <view class="num-keypad">
+          <view
+            v-for="k in KEYPAD_KEYS"
+            :key="k"
+            class="kp-key num"
+            @tap="onKeypadPress(k)"
+          >
+            {{ k === 'del' ? '⌫' : k }}
           </view>
         </view>
         <view class="ta-btn-primary sh-full-btn" @tap="confirmAmount">确定</view>
@@ -424,6 +432,8 @@ const statusBarPx = Math.max(16, sys.statusBarHeight || 20)
 const editingId = ref(null)
 const customCaloriesOverride = ref(false)
 
+const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del']
+
 const form = reactive({
   date: getTodayStr(),
   duration: 2,
@@ -469,6 +479,12 @@ function resetForm() {
 }
 
 onShow(() => {
+  // Cross-account racket isolation: drop IDs that no longer exist for this user
+  form.racketIds = form.racketIds.filter((id) => store.rackets.some((r) => r.id === id))
+  if (!form.racketIds.length && !editingId.value && store.rackets[0]) {
+    form.racketIds = [store.rackets[0].id]
+  }
+
   if (store.editingSessionId) {
     const target = store.sessions.find((s) => s.id === store.editingSessionId)
     if (target) {
@@ -486,6 +502,8 @@ onShow(() => {
       form.note = target.note || ''
       form.isExpenseOnly = !!target.isExpenseOnly
       customCaloriesOverride.value = true
+      // Re-validate racket IDs after loading the edited session
+      form.racketIds = form.racketIds.filter((id) => store.rackets.some((r) => r.id === id))
     }
     store.editingSessionId = null
   }
@@ -528,8 +546,15 @@ const quickAmounts = computed(() => {
 })
 
 const totalAmount = computed(() => {
-  return Object.values(form.expenses).reduce((sum, v) => sum + Number(v || 0), 0)
+  const sum = Object.values(form.expenses).reduce((acc, v) => acc + Number(v || 0), 0)
+  return Math.round(sum * 100) / 100
 })
+
+function formatAmount(val) {
+  const num = Math.round(Number(val || 0) * 100) / 100
+  if (Number.isInteger(num)) return String(num)
+  return num.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')
+}
 
 const currentMoodObj = computed(() => MOOD_OPTIONS.find((m) => m.key === form.mood))
 
@@ -620,9 +645,39 @@ function openAmountModal(cat) {
   amountDraft.value = cur > 0 ? String(cur) : ''
 }
 
+function onKeypadPress(key) {
+  if (key === 'clear') {
+    amountDraft.value = ''
+    return
+  }
+  if (key === 'del') {
+    amountDraft.value = amountDraft.value.slice(0, -1)
+    return
+  }
+  if (key === '.') {
+    if (!amountDraft.value.includes('.')) {
+      amountDraft.value = amountDraft.value === '' ? '0.' : amountDraft.value + '.'
+    }
+    return
+  }
+  // digit keys
+  const cur = amountDraft.value
+  if (cur === '0') {
+    amountDraft.value = key
+    return
+  }
+  if (cur.includes('.')) {
+    const decimals = cur.split('.')[1] || ''
+    if (decimals.length >= 2) return
+  }
+  const next = cur + key
+  if (Number(next) > 999999) return
+  amountDraft.value = next
+}
+
 function confirmAmount() {
   if (!activeCategory.value) return
-  const num = Math.max(0, Math.round(Number(amountDraft.value || 0)))
+  const num = Math.max(0, Math.round(Number(amountDraft.value || 0) * 100) / 100)
   if (num > 0) {
     form.expenses[activeCategory.value.id] = num
   } else {
@@ -1252,6 +1307,7 @@ function handleSave() {
 .sh-input {
   flex: 1;
   height: 82rpx;
+  line-height: 82rpx;
   background: #F3F7F4;
   border-radius: 18rpx;
   padding: 0 24rpx;
@@ -1264,34 +1320,88 @@ function handleSave() {
   font-size: 27rpx;
 }
 
-.amt-input-wrap {
+.amt-display-bar {
+  height: 104rpx;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  padding: 0 28rpx;
   background: #F3F8F5;
-  border: 2rpx solid #CBE4D5;
+  border: 2rpx solid #137347;
   border-radius: 22rpx;
-  padding: 18rpx 28rpx;
+}
+
+.amt-display-left {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .amt-prefix {
-  font-size: 44rpx;
+  font-size: 46rpx;
+  line-height: 56rpx;
+  height: 56rpx;
   font-weight: 800;
+  display: inline-flex;
+  align-items: center;
   color: #137347;
   margin-right: 12rpx;
 }
 
-.amt-input {
-  flex: 1;
-  height: 68rpx;
-  font-size: 44rpx;
+.amt-value {
+  font-size: 46rpx;
+  line-height: 56rpx;
+  height: 56rpx;
   font-weight: 800;
+  display: inline-flex;
+  align-items: center;
   color: #16211B;
 }
 
-.amt-clear {
+.amt-value.is-placeholder {
+  color: #B4C2BA;
+}
+
+.amt-caret {
+  width: 4rpx;
+  height: 44rpx;
+  background: #137347;
+  margin-left: 6rpx;
+  animation: amt-blink 1s steps(1) infinite;
+}
+
+@keyframes amt-blink {
+  0%, 50% { opacity: 1; }
+  50.01%, 100% { opacity: 0; }
+}
+
+.amt-clear-btn {
   font-size: 25rpx;
   color: #7D8982;
   padding: 8rpx 14rpx;
+}
+
+.num-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14rpx;
+  margin-top: 22rpx;
+}
+
+.kp-key {
+  height: 88rpx;
+  border-radius: 18rpx;
+  background: #F4F7F5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #16211B;
+}
+
+.kp-key:active {
+  background: #E3EFE8;
 }
 
 .sh-full-btn {

@@ -84,6 +84,11 @@ view, text, scroll-view, input, textarea, button, image {
   animation: taFadeIn 0.2s ease-out;
 }
 
+/* Ensure any mask also using a component-scoped class still covers the TabBar */
+.ta-mask.wx-sheet-mask {
+  z-index: 2000;
+}
+
 .ta-sheet {
   background: #FFFFFF;
   border-top-left-radius: 40rpx;
@@ -137,6 +142,17 @@ view, text, scroll-view, input, textarea, button, image {
     width: 100% !important;
     transform: translateX(-50%);
   }
+}
+
+/* Keep native modal & toast above bottom sheets (z-index: 2000) */
+uni-modal,
+.uni-modal {
+  z-index: 3000 !important;
+}
+
+uni-toast,
+.uni-toast {
+  z-index: 3100 !important;
 }
 /* #endif */
 </style>

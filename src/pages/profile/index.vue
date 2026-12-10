@@ -6,16 +6,28 @@
       <view class="pf-hero-mask"></view>
 
       <view class="pf-user-row">
-        <view class="pf-avatar-wrap" @tap="openEditProfile">
-          <image class="pf-avatar" src="/static/images/avatar-ball.jpg" mode="aspectFill" />
+        <view class="pf-avatar-wrap" @tap="onTapUserArea">
+          <image class="pf-avatar" :src="displayAvatar" mode="aspectFill" />
         </view>
 
         <view class="pf-user-info">
-          <view class="pf-name-row" @tap="openEditProfile">
+          <view class="pf-name-row" @tap="onTapUserArea">
             <text class="pf-name">{{ store.profile.nickname || '未设置' }}</text>
+            <text
+              v-if="!authState.isLoggedIn"
+              class="pf-auth-tag"
+              @tap.stop="showLoginSheet = true"
+            >微信登录</text>
+            <text
+              v-else
+              class="pf-auth-tag"
+              @tap.stop="showLoginSheet = true"
+            >微信已登录</text>
             <text class="pf-name-arr">›</text>
           </view>
-          <text class="pf-tip" @tap="openEditProfile">轻触头像与昵称，定制个人网球档案</text>
+          <text class="pf-tip" @tap="onTapUserArea">
+            {{ authState.isLoggedIn ? '独立数据空间已隔离保护 · 轻触定制网球档案' : '未登录（游客演示数据）· 轻触授权微信开启独立档案' }}
+          </text>
 
           <view class="pf-badges">
             <view class="persona-pill" @tap="showPersonaSheet = true">
@@ -102,6 +114,19 @@
       <!-- More Section -->
       <view class="sec-h2">更多</view>
       <view class="ta-card more-card">
+        <view class="more-row" @tap="showLoginSheet = true">
+          <view class="more-left">
+            <image :src="UI_ICONS.idCardGreen" class="more-ico" mode="aspectFit" />
+            <view>
+              <view class="more-title">{{ authState.isLoggedIn ? ('当前账号：' + (authState.user?.nickname || store.profile.nickname)) : '微信授权登录' }}</view>
+              <view class="more-sub">{{ authState.isLoggedIn ? '独立本地存储已隔离 · 点击切换账号' : '当前为游客演示空间 · 登录后开启专属空白档案' }}</view>
+            </view>
+          </view>
+          <text class="more-arr">›</text>
+        </view>
+
+        <view class="more-divider"></view>
+
         <view class="more-row" @tap="navTo('/pages/backup/index')">
           <view class="more-left">
             <image :src="UI_ICONS.databaseGreen" class="more-ico" mode="aspectFit" />
@@ -232,7 +257,7 @@
         <view class="ta-sheet-handle"></view>
         <view class="player-id-card">
           <view class="pic-top">
-            <image class="pic-av" src="/static/images/avatar-ball.jpg" mode="aspectFill" />
+            <image class="pic-av" :src="displayAvatar" mode="aspectFill" />
             <view>
               <view class="pic-name">{{ store.profile.nickname }}</view>
               <view class="pic-persona">{{ currentPersona.title }} · NTRP {{ store.profile.level }}</view>
@@ -272,12 +297,16 @@
           <input v-model="weightDraft" type="number" class="f-input num" placeholder="65" />
         </view>
         <view class="about-box">
-          <view class="ab-title">网球档案 · 纯本地隐私版 v1.0</view>
+          <view class="ab-title">网球档案 · 纯本地隐私版 v{{ APP_VERSION }}</view>
           <view class="ab-txt">所有打球记录、支出与球拍装备数据均保存在你的本地设备中，零广告、无付费墙，可随时在「数据与备份」导出 JSON 备份。</view>
+          <view class="ab-bucket">数据隔离桶：{{ currentBucketKey }}</view>
         </view>
         <view class="ta-btn-primary sh-save-btn" @tap="saveSettings">保存设置</view>
+        <view v-if="authState.isLoggedIn" class="logout-btn" @tap="handleLogout">退出微信登录（切回游客模式）</view>
       </view>
     </view>
+
+    <WeChatLoginSheet :visible="showLoginSheet" @close="showLoginSheet = false" />
   </view>
 </template>
 
@@ -288,9 +317,14 @@ import {
   TENNIS_PERSONALITIES,
   formatDotDate,
   getDaysSinceStart,
-  updateProfile
+  updateProfile,
+  APP_VERSION,
+  getStorageKeyForUser,
+  reloadStoreForUser
 } from '../../utils/store'
+import { authState, GUEST_UID, logoutWeChat } from '../../utils/auth'
 import { PROFILE_TILE_ICONS, UI_ICONS } from '../../utils/icons'
+import WeChatLoginSheet from '../../components/WeChatLoginSheet.vue'
 
 const sys = uni.getSystemInfoSync ? uni.getSystemInfoSync() : { statusBarHeight: 20 }
 const statusBarPx = Math.max(18, sys.statusBarHeight || 20)
@@ -299,6 +333,13 @@ const showEditSheet = ref(false)
 const showPersonaSheet = ref(false)
 const showCardModal = ref(false)
 const showSettingsSheet = ref(false)
+const showLoginSheet = ref(false)
+
+const displayAvatar = computed(() => {
+  return store.profile.avatarUrl || authState.user?.avatarUrl || '/static/images/avatar-ball.jpg'
+})
+
+const currentBucketKey = computed(() => getStorageKeyForUser(authState.currentUid))
 
 const draft = reactive({
   nickname: '',
@@ -327,6 +368,31 @@ const summaryStats = computed(() => {
   })
   return { count, hours: Math.round(hours * 10) / 10 }
 })
+
+function onTapUserArea() {
+  if (!authState.isLoggedIn) {
+    showLoginSheet.value = true
+  } else {
+    openEditProfile()
+  }
+}
+
+function handleLogout() {
+  showSettingsSheet.value = false
+  uni.showModal({
+    title: '退出微信登录',
+    content: '退出后将切回游客演示空间，你的微信账号数据仍会保留在本地，可随时重新登录恢复。',
+    confirmText: '退出登录',
+    confirmColor: '#D64545',
+    success: (res) => {
+      if (!res.confirm) return
+      logoutWeChat()
+      reloadStoreForUser(GUEST_UID)
+      showSettingsSheet.value = false
+      uni.showToast({ title: '已退出微信登录', icon: 'none' })
+    }
+  })
+}
 
 function openEditProfile() {
   draft.nickname = store.profile.nickname
@@ -453,6 +519,16 @@ function navTo(url) {
 .pf-name-arr {
   font-size: 38rpx;
   color: #FFFFFF;
+}
+
+.pf-auth-tag {
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  background: #137347;
+  color: #FFFFFF;
+  font-size: 20rpx;
+  font-weight: 600;
+  line-height: 1.5;
 }
 
 .pf-tip {
@@ -922,5 +998,25 @@ function navTo(url) {
   font-size: 24rpx;
   color: #54635B;
   line-height: 1.55;
+}
+
+.ab-bucket {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  color: #7E8C84;
+  word-break: break-all;
+}
+
+.logout-btn {
+  margin-top: 20rpx;
+  height: 84rpx;
+  border-radius: 18rpx;
+  background: #FDEEEE;
+  color: #D64545;
+  font-size: 27rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 </style>

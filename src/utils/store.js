@@ -1,6 +1,12 @@
 import { reactive } from 'vue'
+import { authState, GUEST_UID } from './auth'
 
-const STORAGE_KEY = 'TENNIS_ARCHIVE_STORE_V1'
+export const APP_VERSION = '1.0.1'
+export const LEGACY_STORAGE_KEY = 'TENNIS_ARCHIVE_STORE_V1'
+
+export function getStorageKeyForUser(uid = authState.currentUid) {
+  return 'TENNIS_ARCHIVE_USER_' + (uid || GUEST_UID)
+}
 
 export const PLAY_TYPES = ['对拉练习', '双打比赛', '单打比赛', '教练私教', '团练畅打', '发球机练习']
 export const TIME_SLOTS = ['早晨 (06-09)', '上午 (09-12)', '下午 (12-18)', '晚上 (18-23)']
@@ -228,11 +234,30 @@ function buildSeedSessions() {
   return list.sort((a, b) => (a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date)))
 }
 
-export function createDefaultState() {
+export function createDefaultState({ withSeed = true, nickname = '', avatarUrl = '' } = {}) {
+  if (withSeed) {
+    return {
+      profile: {
+        nickname: '网球爱好者',
+        startDate: '2026-04-12',
+        level: '3.0',
+        backhand: '双手反拍',
+        hand: '右手',
+        weightKg: 65,
+        personalityId: 'all_court',
+        motto: '每一次上场，都是更好的自己'
+      },
+      categories: JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)),
+      rackets: JSON.parse(JSON.stringify(DEFAULT_RACKETS)),
+      sessions: buildSeedSessions(),
+      editingSessionId: null
+    }
+  }
   return {
     profile: {
-      nickname: '网球爱好者',
-      startDate: '2026-04-12',
+      nickname: nickname || '微信球友',
+      avatarUrl: avatarUrl || '/static/images/avatar-ball.jpg',
+      startDate: getTodayStr(),
       level: '3.0',
       backhand: '双手反拍',
       hand: '右手',
@@ -241,20 +266,24 @@ export function createDefaultState() {
       motto: '每一次上场，都是更好的自己'
     },
     categories: JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)),
-    rackets: JSON.parse(JSON.stringify(DEFAULT_RACKETS)),
-    sessions: buildSeedSessions(),
+    rackets: [],
+    sessions: [],
     editingSessionId: null
   }
 }
 
-function loadInitialState() {
+function readStateForUser(uid = authState.currentUid, userMeta = {}) {
+  const storageKey = getStorageKeyForUser(uid)
   try {
-    const raw = uni.getStorageSync(STORAGE_KEY)
+    const raw = uni.getStorageSync(storageKey)
     if (raw) {
       const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
       if (parsed && parsed.profile && Array.isArray(parsed.sessions)) {
+        if (userMeta.avatarUrl) {
+          parsed.profile.avatarUrl = userMeta.avatarUrl
+        }
         return {
-          ...createDefaultState(),
+          ...createDefaultState({ withSeed: uid === GUEST_UID }),
           ...parsed,
           editingSessionId: null
         }
@@ -263,14 +292,42 @@ function loadInitialState() {
   } catch (e) {
     console.warn('Failed to read local tennis archive store:', e)
   }
-  const seed = createDefaultState()
+
+  // Legacy guest data compatibility
+  if (uid === GUEST_UID) {
+    try {
+      const legacyRaw = uni.getStorageSync(LEGACY_STORAGE_KEY)
+      if (legacyRaw) {
+        const parsed = typeof legacyRaw === 'string' ? JSON.parse(legacyRaw) : legacyRaw
+        if (parsed && parsed.profile && Array.isArray(parsed.sessions)) {
+          const migrated = {
+            ...createDefaultState({ withSeed: true }),
+            ...parsed,
+            editingSessionId: null
+          }
+          try {
+            uni.setStorageSync(storageKey, JSON.stringify(migrated))
+          } catch (e) {}
+          return migrated
+        }
+      }
+    } catch (e) {
+      console.warn('Failed to read legacy tennis archive store:', e)
+    }
+  }
+
+  const fresh = createDefaultState({
+    withSeed: uid === GUEST_UID,
+    nickname: userMeta.nickname,
+    avatarUrl: userMeta.avatarUrl
+  })
   try {
-    uni.setStorageSync(STORAGE_KEY, JSON.stringify(seed))
+    uni.setStorageSync(storageKey, JSON.stringify(fresh))
   } catch (e) {}
-  return seed
+  return fresh
 }
 
-export const store = reactive(loadInitialState())
+export const store = reactive(readStateForUser(authState.currentUid, authState.user || {}))
 
 export function persistStore() {
   try {
@@ -280,10 +337,53 @@ export function persistStore() {
       rackets: store.rackets,
       sessions: store.sessions
     }
-    uni.setStorageSync(STORAGE_KEY, JSON.stringify(payload))
+    uni.setStorageSync(getStorageKeyForUser(authState.currentUid), JSON.stringify(payload))
   } catch (e) {
     console.warn('Failed to persist store:', e)
   }
+}
+
+export function reloadStoreForUser(uid = authState.currentUid, userMeta = {}) {
+  const next = readStateForUser(uid, userMeta)
+  store.profile = next.profile
+  store.categories = next.categories
+  store.rackets = next.rackets
+  store.sessions = next.sessions
+  store.editingSessionId = null
+  persistStore()
+  return next
+}
+
+export function migrateLegacyDataToCurrentUser() {
+  if (authState.currentUid === GUEST_UID) return 0
+  let source = null
+  try {
+    const guestRaw = uni.getStorageSync(getStorageKeyForUser(GUEST_UID))
+    if (guestRaw) {
+      source = typeof guestRaw === 'string' ? JSON.parse(guestRaw) : guestRaw
+    }
+  } catch (e) {}
+  if (!source) {
+    try {
+      const legacyRaw = uni.getStorageSync(LEGACY_STORAGE_KEY)
+      if (legacyRaw) {
+        source = typeof legacyRaw === 'string' ? JSON.parse(legacyRaw) : legacyRaw
+      }
+    } catch (e) {}
+  }
+  if (!source || !Array.isArray(source.sessions)) return 0
+
+  if (Array.isArray(source.sessions)) {
+    store.sessions = JSON.parse(JSON.stringify(source.sessions))
+  }
+  if (Array.isArray(source.rackets)) {
+    store.rackets = JSON.parse(JSON.stringify(source.rackets))
+  }
+  if (Array.isArray(source.categories) && source.categories.length) {
+    store.categories = JSON.parse(JSON.stringify(source.categories))
+  }
+  persistStore()
+  return store.sessions.length
 }
 
 // ====== Date & Formatting Helpers ======
@@ -421,7 +521,8 @@ export function exportBackupJson() {
   return JSON.stringify(
     {
       app: '网球档案',
-      version: '1.0.0',
+      version: APP_VERSION,
+      userUid: authState.currentUid,
       exportedAt: new Date().toISOString(),
       data: {
         profile: store.profile,
