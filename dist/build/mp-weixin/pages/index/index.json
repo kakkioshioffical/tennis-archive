@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "网球档案",
+  "navigationStyle": "custom",
+  "navigationBarTextStyle": "white",
+  "usingComponents": {
+    "calendar-sheet": "../../components/CalendarSheet",
+    "session-detail-sheet": "../../components/SessionDetailSheet"
+  }
+}

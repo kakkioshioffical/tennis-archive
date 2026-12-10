@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "往期记录",
+  "navigationBarBackgroundColor": "#F4F7F5",
+  "navigationBarTextStyle": "black",
+  "usingComponents": {
+    "session-detail-sheet": "../../components/SessionDetailSheet"
+  }
+}

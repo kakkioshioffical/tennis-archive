@@ -1,0 +1,47 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/record/index",
+    "pages/profile/index",
+    "pages/stats/index",
+    "pages/history/index",
+    "pages/equipment/index",
+    "pages/milestones/index",
+    "pages/review/index",
+    "pages/backup/index"
+  ],
+  "window": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "网球档案",
+    "navigationBarBackgroundColor": "#F4F7F5",
+    "backgroundColor": "#F4F7F5"
+  },
+  "tabBar": {
+    "color": "#8C9690",
+    "selectedColor": "#137347",
+    "borderStyle": "white",
+    "backgroundColor": "#FFFFFF",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "iconPath": "static/tabbar/home.png",
+        "selectedIconPath": "static/tabbar/home-active.png",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/record/index",
+        "iconPath": "static/tabbar/record.png",
+        "selectedIconPath": "static/tabbar/record-active.png",
+        "text": "记录"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "iconPath": "static/tabbar/profile.png",
+        "selectedIconPath": "static/tabbar/profile-active.png",
+        "text": "我的"
+      }
+    ]
+  },
+  "lazyCodeLoading": "requiredComponents",
+  "usingComponents": {}
+}

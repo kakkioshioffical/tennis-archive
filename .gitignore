@@ -1,0 +1,26 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+.DS_Store
+*.local
+
+# Ignore dev build artifacts, but keep pre-compiled WeChat Mini Program bundle for instant WeChat DevTools import!
+dist/*
+!dist/build
+dist/build/*
+!dist/build/mp-weixin
+
+# Editor directories and files
+.idea
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
