@@ -1,105 +1,80 @@
-# 网球档案小程序 v1.0.4（接入 10 大品牌 334 款球拍完整数据集）架构设计与任务拆解
+# 网球档案小程序 v1.0.4.1 架构设计与任务拆解
 
-> 需求目标：将球拍库数据源全面替换为上传的 `网球拍参数与实物图_10大品牌.xlsx`（10 大品牌共 **334 款** 官方/实测参数球拍与高清实物图），在「我的球拍」与「选择球拍」页完整展示图片与全部专业数据，完成后推送至 Git 仓库。
+> 需求目标：新建 `1.0.4.1` 版本，修复「选用此拍」页面与详情弹窗在微信小程序/移动端无法滚动的 Bug，并将「记录」页面顶部内容下移避开微信小程序右上角胶囊控件遮挡，完成后推送至 Git 仓库（含 `v1.0.4.1` 标签）。
 
 ---
 
-## 一、架构设计与关键决策
+## 一、问题根因与修复方案
 
-### 1.1 数据规模与微信小程序 2MB 主包体积控制
-- Excel `全部球拍` 工作表共包含 **334 款** 球拍，覆盖 10 大品牌：
-  - Head (63)、Wilson (58)、Babolat (35)、Prince (35)、Yonex (33)、Dunlop (28)、Volkl (24)、Tecnifibre (22)、Solinco (21)、ProKennex (15)。
-- **图片加载策略（解决 2MB 主包限制）**：
-  - 334 张本地图片约 4MB，会超出微信小程序主包 2MB 上限；
-  - Excel 每条记录均自带官方 HTTPS 高清主图（`https://img.tennis-warehouse.com/watermark/rs.php?path=<CODE>-1.jpg&nw=...`），小程序 `<image>` 组件可直接加载 HTTPS 外链且无需配置 `downloadFile` 域名；
-  - 列表页使用轻量 300px 缩略图（`&nw=300`），详情弹窗使用 600px 高清图（`&nw=600`），同时保留 SVG 拍图作为 `@error` 加载失败兜底；
-  - 清理此前 42 张本地占位图（`src/static/rackets/`），确保小程序主包体积远低于 2MB。
+### 1.1 Bug 1：「选用此拍」页面（`src/pages/equipment/picker.vue`）无法滚动
+- **根因**：
+  1. 页面主列表 `<scroll-view scroll-y class="pk-list">` 位于 `height: 100vh` 的 Flex 纵向容器 `.pk-page` 内，但 `.pk-page` 缺少 `overflow: hidden`，`.pk-list` 仅设 `flex: 1` 而未设 `height: 0; min-height: 0;`，在微信小程序 WebView 中 `scroll-view[scroll-y]` 会被子内容撑开而失去纵向滚动能力。
+  2. 点击「选用此拍」弹出的详情确认弹窗 `.ta-sheet` 仅设 `max-height: 88vh` 而无确定高度，且内部 `<scroll-view scroll-y class="ta-sheet-body">` 同样缺少 `height: 0; min-height: 0;`，导致弹窗内完整参数与个人配置表单无法纵向滚动。
+- **修复方案**：
+  - `.pk-page` 增加 `overflow: hidden; box-sizing: border-box;`；`.pk-search-wrap` 增加 `flex-shrink: 0;`；`.pk-list` 增加 `height: 0; min-height: 0; overflow: hidden;` 并添加 `enable-flex` 兼容；
+  - `.ta-sheet` 改为确定高度 `height: 86vh; max-height: 86vh;`，`.ta-sheet-head` 与 `.ta-sheet-foot` 增加 `flex-shrink: 0;`，`.ta-sheet-body` 增加 `flex: 1; height: 0; min-height: 0; overflow: hidden;`；
+  - `.ta-mask` 统一提升 `z-index: 2000`，并在弹窗头部增加右上角关闭按钮 `✕` 提升交互体验。
 
-### 1.2 完整字段映射（Excel → `RACKET_CATALOG`）
-每条球拍对象保留原有兼容字段并补全 Excel 新增字段：
-- `id`: 由图片代码小写生成（唯一，如 `wb9816` / `brnp15`）
-- `brand`: 品牌（`Wilson` 等 10 大品牌）
-- `model`: 纯型号名（如 `Blade 98 16x19 v9`）
-- `year`: 年份（如 `2024` / `2026`）
-- `name`: 展示全称（如 `Wilson Blade 98 16x19 v9 (2024)`）
-- `image`: 列表高清图 HTTPS URL（`&nw=300`）
-- `imageHd`: 详情高清图 HTTPS URL（`&nw=600`）
-- `headSize`: 拍面（如 `98 sq.in / 632 cm²`）
-- `length`: 长度（如 `27 in / 68.58 cm`）
-- `weight`: 穿线重量（如 `323g / 11.4 oz`）
-- `balance`: 平衡点（如 `4 HL / 33.02 cm`）
-- `swingweight`: 挥重 RDC（如 `324`）
-- `stiffness`: 硬度 RA（如 `62`）
-- `beamWidth`: 拍框宽度与拍头/拍喉（如 `21mm (21 / 21)`）
-- `stringPattern`: 线床（如 `16x19`）
-- `recommendedTension`: 推荐磅数（如 `50-60 lbs`）
-- `composition`: 材质（如 `Basalt/Braided Graphite`）
-- `powerLevel`: 力量级别（如 `Low-Medium`）
-- `weightLevel`: 重量级别（`轻量` / `中等` / `偏重` / `重`）
-- `headSizeLevel`: 拍面级别（`小拍面` / `常规` / `大拍面`）
-- `priceUsd`: 参考价 USD（如 `269`）
-- `theme`: 兜底配色主题
+### 1.2 Bug 2：「记录」页面（`src/pages/record/index.vue`）顶部被小程序胶囊控件遮挡
+- **根因**：
+  - `pages/record/index` 使用自定义导航栏（`"navigationStyle": "custom"`），但页面顶部仅设置了 `paddingTop: (statusBarPx + 10) + 'px'`，未避让微信小程序右上角胶囊按钮（`MenuButton`，通常位于 `statusBarHeight + 4px ~ +36px`，底部约在 `statusBarHeight + 40px` 附近），导致顶部日期卡片与「沿用上场」按钮被胶囊遮挡。
+- **修复方案**：
+  - 新增 `calcSafeTopPaddingPx()`：
+    - 在支持 `uni.getMenuButtonBoundingClientRect()` 的微信小程序环境，动态计算 `Math.max(statusBarPx + 48, menuBtn.bottom + 12)`，精确落在胶囊按钮下方并保留 12px 呼吸间距；
+    - 在无胶囊按钮的 H5 环境，使用 `statusBarPx + 24`（适当下移，视觉更舒适）；
+  - 模板根节点改为 `:style="{ paddingTop: safeTopPx + 'px' }"`。
 
-### 1.3 性能与交互优化
-- **分页懒加载**：`picker.vue` 面对 334 款球拍采用分批渲染（默认展示前 30 款，滚动到底部 `@scrolltolower` 或点击「加载更多」每次追加 30 款），保持小程序与 H5 丝滑滚动。
-- **筛选增强**：支持「品牌胶囊 + 关键词实时搜索 + 重量级别筛选（全部/轻量/中等/偏重/重）」，可快速定位目标球拍。
+### 1.3 版本号同步
+- `package.json`：`version: "1.0.4-1"`
+- `src/manifest.json`：`versionName: "1.0.4.1"`、`versionCode: "1041"`
+- `src/utils/store.js`：`APP_VERSION = '1.0.4.1'`
 
 ---
 
 ## 二、任务拆解与验收标准
 
-### Task 1：从 Excel 生成 334 款完整球拍数据模块并清理旧本地大图
+### Task 1：升级版本号至 v1.0.4.1
 - **涉及文件**：
-  - `src/data/racketsData.json`（由 Excel 精准解析生成，334 条完整数据，避免手工转抄误差）
-  - `src/data/racketsCatalog.js`（重构为导入 `racketsData.json` 并提供查询与图片辅助函数）
-  - 删除 `src/static/rackets/*.jpg`（释放主包 524KB 空间）
-- **导出符号与函数签名（`src/data/racketsCatalog.js`）**：
-  - `export const RACKET_BRANDS`: `string[]`（`全部` + 10 大品牌）
-  - `export const WEIGHT_LEVELS`: `string[]`（`['全部', '轻量', '中等', '偏重', '重']`）
-  - `export const RACKET_CATALOG`: `Array<RacketCatalogItem>`（共 334 条）
-  - `export function getRacketByCatalogId(catalogId): RacketCatalogItem | null`
-  - `export function searchRacketCatalog({ brand = '全部', weightLevel = '全部', keyword = '' } = {}): Array<RacketCatalogItem>`
-  - `export function getRacketImage(racket, hd = false): string`
+  - `package.json`
+  - `src/manifest.json`
+  - `src/utils/store.js`
 - **验收标准**：
-  - `RACKET_CATALOG.length === 334`，10 大品牌数量与 Excel 完全一致；
-  - 所有 334 条均含有效 `https://` 图片地址与核心参数，无 `undefined` / `NaN` / 浮点尾数脏数据（如 `9.800000000000001` 自动格式化为 `9.8`）。
+  - `package.json` 为 `"1.0.4-1"`，`src/manifest.json` 为 `"1.0.4.1"` / `"1041"`，`src/utils/store.js` 的 `APP_VERSION` 为 `'1.0.4.1'`。
 - **状态**：`[x] 已完成`
 
-### Task 2：升级「选择球拍」页面支持 334 款分页展示与完整新增参数
+### Task 2：修复「选择球拍」页面列表与「选用此拍」详情弹窗滚动 Bug
 - **涉及文件**：
   - `src/pages/equipment/picker.vue`
 - **核心改动**：
-  - 引入 `WEIGHT_LEVELS` 与更新后的 `searchRacketCatalog`、`getRacketImage`；
-  - 增加重量级别快捷筛选行（`全部 / 轻量 / 中等 / 偏重 / 重`）；
-  - 分页渲染（`pageSize = 30`，`@scrolltolower="loadMore"` + 底部「加载更多 / 已显示全部」提示）；
-  - 列表卡片与详情确认弹窗完整展示 Excel 全部字段（含新增的年份、推荐磅数、重量级别、拍面级别、参考价 USD、平衡点 cm），详情弹窗加载高清 `imageHd`，并为图片绑定 `@error` 回退 SVG 兜底；
-  - 添加球拍时将完整字段（含 `year / recommendedTension / weightLevel / headSizeLevel / priceUsd / imageHd`）写入 `store.rackets`。
+  - `.pk-page` 约束 `height: 100vh; overflow: hidden;`；`.pk-search-wrap` 增加 `flex-shrink: 0;`；`.pk-list` 增加 `flex: 1; height: 0; min-height: 0; overflow: hidden;`；
+  - `.ta-sheet` 改为明确高度 `height: 86vh; max-height: 86vh;`，`.ta-sheet-head` 与 `.ta-sheet-foot` 增加 `flex-shrink: 0;`，`.ta-sheet-body` 增加 `flex: 1; height: 0; min-height: 0; overflow: hidden;`；
+  - `.ta-mask` 设为 `z-index: 2000`，弹窗头部右侧增加关闭按钮 `✕`。
 - **验收标准**：
-  - 打开选择页默认提示 `共找到 334 款球拍`，滚动到底部自动加载更多无卡顿；
-  - 品牌、重量级别、关键词组合筛选准确；
-  - 详情弹窗展示完整参数与高清图，确认添加后正确写入「我的球拍」。
+  - 「选择球拍」页列表可顺畅上下滚动并触发 `@scrolltolower` 加载更多；
+  - 点击任意球拍弹出「选用此拍」详情弹窗后，弹窗中间参数与个人配置区域可顺畅上下滚动，底部「确认添加到我的球拍」按钮始终固定可见不被挤出视口。
 - **状态**：`[x] 已完成`
 
-### Task 3：同步更新 `store.js` 与 `equipment/index.vue` 展示新增参数与图片兜底
+### Task 3：调整「记录」页面顶部安全间距，避开小程序胶囊控件
 - **涉及文件**：
-  - `src/utils/store.js`
-  - `src/pages/equipment/index.vue`
-- **核心改动**：
-  - `store.js`：`buildDefaultRacket` 同步映射新字段（`year / imageHd / recommendedTension / weightLevel / headSizeLevel / priceUsd`），并验证默认示例球拍 ID 在 334 款新目录中命中；
-  - `equipment/index.vue`：我的球拍卡片补充展示推荐磅数、重量级别/拍面级别等字段，编辑保存时完整保留所有新字段。
+  - `src/pages/record/index.vue`
+- **新增/更新函数签名**：
+  - `function calcSafeTopPaddingPx(): number`
+  - `const safeTopPx = calcSafeTopPaddingPx()`
 - **验收标准**：
-  - 「我的装备」页正常展示新数据集球拍图片与完整参数，编辑已有球拍不丢失字段。
+  - 微信小程序下 `safeTopPx >= menuButton.bottom + 12`（默认兜底 `statusBarPx + 52`），顶部日期卡片与「沿用上场」按钮完全位于胶囊控件下方，无任何遮挡；
+  - H5 下 `safeTopPx = statusBarPx + 24`，顶部留白舒适自然。
 - **状态**：`[x] 已完成`
 
-### Task 4：单元测试、微信小程序构建与主包体积检查、浏览器端到端 QA
+### Task 4：构建校验、浏览器滚动与布局 QA 验收
 - **验证项**：
-  1. Node 单元测试验证 334 条数据完整性、10 品牌数量分布、组合筛选与浮点格式清洗；
-  2. `npm run build:mp-weixin` + 静态校验 + 确认 `dist/build/mp-weixin` 总体积远小于 2MB；
-  3. 浏览器端到端 QA：验证 334 款球拍展示、品牌/重量级别/关键词筛选、滚动加载更多、详情高清图与完整参数展示、添加到我的装备并在装备页与记录页正常展示。
+  1. `npm run build:mp-weixin` + WXML / JSON / WXSS 静态校验；
+  2. 浏览器端到端 QA（移动端视口 `375x812`）：
+     - 验证 `#/pages/equipment/picker` 列表 `scrollHeight > clientHeight` 且可实际滚动（`scrollTop` 变化），点击球拍后详情弹窗 `.ta-sheet-body` 也可实际滚动且底部确认按钮固定可见；
+     - 验证 `#/pages/record/index` 顶部 `paddingTop` 已下移且顶部卡片/「沿用上场」按钮布局完整无遮挡、0 JS 报错。
 - **状态**：`[x] 已完成`
 
-### Task 5：Git 提交、更新 `v1.0.4` 标签并推送至远程仓库
+### Task 5：Git 提交、打标签 `v1.0.4.1` 并推送至远程仓库
 - **执行内容**：
   - 更新 `TASKS.md` 任务状态；
-  - 提交代码、更新 `v1.0.4` 标签并推送至 `origin main`，同步更新发布包与关联仓库目录。
+  - 提交代码、打标签 `v1.0.4.1` 并推送至 `origin main --tags`，同步更新发布包与关联目录。
 - **状态**：`[x] 已完成`

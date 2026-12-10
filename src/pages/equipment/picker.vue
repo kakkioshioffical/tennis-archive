@@ -144,7 +144,7 @@
 
     <!-- 详情弹窗 -->
     <view v-if="selectedRacket" class="ta-mask" @tap="closeDetail">
-      <view class="ta-sheet" @tap.stop>
+      <view class="pk-sheet" @tap.stop>
         <view class="ta-sheet-head">
           <image
             :src="getCardImgSrc(selectedRacket, true)"
@@ -156,6 +156,7 @@
             <view class="pk-brand-tag">{{ selectedRacket.brand }}</view>
             <view class="ta-sheet-title">{{ selectedRacket.name }}</view>
           </view>
+          <text class="ta-sheet-close" @tap.stop="closeDetail">✕</text>
         </view>
 
         <scroll-view class="ta-sheet-body" scroll-y>
@@ -415,11 +416,14 @@ function confirmAddRacket() {
   flex-direction: column;
   height: 100vh;
   background-color: #F4F7F5;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .pk-search-wrap {
   padding: 20rpx 24rpx 12rpx;
   background-color: #F4F7F5;
+  flex-shrink: 0;
 }
 
 .pk-search {
@@ -522,6 +526,9 @@ function confirmAddRacket() {
 
 .pk-list {
   flex: 1;
+  height: 0;
+  min-height: 0;
+  overflow: hidden;
   padding: 8rpx 24rpx 0;
   box-sizing: border-box;
 }
@@ -682,18 +689,20 @@ function confirmAddRacket() {
   background-color: rgba(0, 0, 0, 0.45);
   display: flex;
   align-items: flex-end;
-  z-index: 100;
+  z-index: 2000;
 }
 
-.ta-sheet {
+.pk-sheet {
   width: 100%;
-  max-height: 88vh;
+  height: 86vh;
+  max-height: 86vh;
   background-color: #FFFFFF;
   border-top-left-radius: 32rpx;
   border-top-right-radius: 32rpx;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding: 0;
 }
 
 .ta-sheet-head {
@@ -701,6 +710,24 @@ function confirmAddRacket() {
   align-items: center;
   padding: 28rpx 28rpx 20rpx;
   border-bottom: 1rpx solid #EEF2EF;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.ta-sheet-close {
+  position: absolute;
+  top: 16rpx;
+  right: 20rpx;
+  width: 52rpx;
+  height: 52rpx;
+  line-height: 52rpx;
+  text-align: center;
+  border-radius: 50%;
+  background-color: #F1F4F2;
+  color: #6B756F;
+  font-size: 26rpx;
+  z-index: 30;
+  cursor: pointer;
 }
 
 .ta-sheet-img {
@@ -714,6 +741,7 @@ function confirmAddRacket() {
 .ta-sheet-title-wrap {
   flex: 1;
   margin-left: 24rpx;
+  padding-right: 64rpx;
 }
 
 .ta-sheet-title {
@@ -726,6 +754,9 @@ function confirmAddRacket() {
 
 .ta-sheet-body {
   flex: 1;
+  height: 0;
+  min-height: 0;
+  overflow: hidden;
   padding: 20rpx 28rpx;
   box-sizing: border-box;
 }
@@ -806,6 +837,7 @@ function confirmAddRacket() {
 .ta-sheet-foot {
   padding: 20rpx 28rpx 36rpx;
   border-top: 1rpx solid #EEF2EF;
+  flex-shrink: 0;
 }
 
 .ta-confirm-btn {

@@ -1,5 +1,5 @@
 <template>
-  <view class="rec-page" :style="{ paddingTop: (statusBarPx + 10) + 'px' }">
+  <view class="rec-page" :style="{ paddingTop: safeTopPx + 'px' }">
     <!-- Edit Mode Notice Banner -->
     <view v-if="editingId" class="edit-banner">
       <text>正在修改历史记录（{{ formatMonthDayCN(form.date) }}）</text>
@@ -424,7 +424,28 @@ import { authState, requireAuth } from '../../utils/auth'
 import VenueMapSheet from '../../components/VenueMapSheet.vue'
 
 const sys = uni.getSystemInfoSync ? uni.getSystemInfoSync() : { statusBarHeight: 20 }
-const statusBarPx = Math.max(16, sys.statusBarHeight || 20)
+const statusBarPx = Math.max(16, Number(sys.statusBarHeight || 20))
+
+function calcSafeTopPaddingPx() {
+  try {
+    if (typeof uni.getMenuButtonBoundingClientRect === 'function') {
+      const menuBtn = uni.getMenuButtonBoundingClientRect()
+      if (menuBtn && Number(menuBtn.bottom) > 0) {
+        return Math.max(statusBarPx + 48, Math.ceil(Number(menuBtn.bottom) + 12))
+      }
+    }
+  } catch (e) {
+    // 忽略：部分环境不支持胶囊按钮信息
+  }
+  // #ifdef MP-WEIXIN
+  return statusBarPx + 52
+  // #endif
+  // #ifndef MP-WEIXIN
+  return statusBarPx + 24
+  // #endif
+}
+
+const safeTopPx = calcSafeTopPaddingPx()
 
 const editingId = ref(null)
 const customCaloriesOverride = ref(false)
