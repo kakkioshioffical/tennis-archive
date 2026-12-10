@@ -1,98 +1,85 @@
-# 网球档案小程序 v1.0.4.2 架构设计与任务拆解
+# 网球档案小程序 v1.0.4.3 架构设计与任务拆解
 
-> 需求目标：新建 `1.0.4.2` 版本，为「首页」和「我的」页面的头图、标语及 Banner 生成多张高质量替换图与精选标语池，并通过去重轮换机制保证**每次访问展示的图片与标语均与上次不同**，完成后推送至 Git 仓库（含 `v1.0.4.2` 标签）。
+> 需求目标：新建 `1.0.4.3` 版本，修复「我的」页面中名片、网球人格、个人档案、设置以及「数据」页支出构成、记录详情、日历、装备编辑等底部弹窗**无法下拉关闭**的 Bug，并为所有此类弹窗统一加上**防穿透全屏遮罩**，确保弹窗打开时无法滚动或误操作弹窗后方的底层页面，完成后推送至 Git 仓库（含 `v1.0.4.3` 标签）。
 
 ---
 
-## 一、架构设计
+## 一、问题根因与架构设计
 
-### 1.1 视觉资源池与主包体积控制
-- 当前微信小程序主包总大小约 `0.81 MB`（距离 2MB 上限还有约 `1.19 MB` 余量）。
-- 为 3 类图片位各新增 **3 张 AI 生成的高质感网球摄影替换图**（与原图组成每组 **4 张** 的视觉图库，共 9 张新图），并通过 JPEG 压缩优化单张控制在 `40–60 KB`，预计新增总体积 ~`450 KB`，构建后主包约 `1.25 MB`（稳居 2MB 安全线内）：
-  1. **首页头图池（4 张）**：
-     - `/static/images/hero-court.jpg`（原有）
-     - `/static/images/hero-court-2.jpg`（蓝天阳光硬地网球场）
-     - `/static/images/hero-court-3.jpg`（日落金色红土网球场）
-     - `/static/images/hero-court-4.jpg`（清晨绿茵草地网球场）
-  2. **我的页面头图池（4 张）**：
-     - `/static/images/profile-bench.jpg`（原有）
-     - `/static/images/profile-bench-2.jpg`（场边球拍与网球静物特写）
-     - `/static/images/profile-bench-3.jpg`（晨光球网与球包氛围）
-     - `/static/images/profile-bench-4.jpg`（夜场灯光网球场氛围）
-  3. **Banner 背景图池（4 张，供「我的」激励 Banner 与「首页」底部语录卡使用）**：
-     - `/static/images/quote-banner.jpg`（原有）
-     - `/static/images/quote-banner-2.jpg`（网球与球场白线极简特写）
-     - `/static/images/quote-banner-3.jpg`（阳光挥拍剪影光影）
-     - `/static/images/quote-banner-4.jpg`（网球场绿茵俯拍几何线条）
+### 1.1 问题根因
+1. **缺少下拉关闭手势**：现有底部弹窗仅有静态装饰条 `.ta-sheet-handle`，未绑定 `touchstart / touchmove / touchend` 下拉追踪与阈值关闭逻辑，导致用户下拉手势完全无响应。
+2. **缺少遮罩穿透拦截**：现有 `.ta-mask` 未绑定 `@touchmove.stop.prevent`（小程序 `catchtouchmove`），在微信小程序与移动端打开弹窗后，滑动遮罩或弹窗边缘仍会触发底层页面滚动与交互。
 
-### 1.2 「保证每次访问都不一样」去重轮换引擎（新增 `src/utils/visualRotation.js`）
-- 纯 `Math.random()` 存在连续两次随机到同一张图/同一句标语的概率（4 选 1 重复率高达 25%）。
-- 解决方案：基于 `uni.getStorageSync('TENNIS_VISUAL_ROTATION_STATE')` 记录每个槽位上次展示的索引 `lastIndex`，每次调用 `pickNextVariant(slotKey, pool)` 时从**排除 `lastIndex` 后的候选集合**中随机抽取并立即持久化新索引：
-  - 保证同一槽位连续两次访问（包括页面 `onShow` 切换回来、刷新或重新打开小程序）**100% 不重复**；
-  - 首页顶部头图与底部语录卡背景也通过不同槽位独立轮换，确保同屏画面富有层次不单调。
+### 1.2 统一架构方案：通用底部抽屉组件 `src/components/BottomSheet.vue`
+抽离统一组件 `src/components/BottomSheet.vue`，一次解决所有同类弹窗的下拉关闭、遮罩锁定与内部滚动问题：
+- **Props**：
+  - `visible: Boolean`（控制显示）
+  - `title: String`（可选标题）
+  - `showClose: Boolean`（默认 `true`，右上角 `✕` 关闭按钮）
+  - `maxHeight: String`（默认 `'86vh'`）
+- **Emits**：`['close']`
+- **核心能力**：
+  1. **防穿透全屏遮罩**：根节点 `.bs-mask` 固定 `position: fixed; inset: 0; z-index: 2500; background: rgba(12, 26, 19, 0.58); backdrop-filter: blur(4px);`，绑定 `@tap="handleClose"` 与 `@touchmove.stop.prevent`，弹窗打开时彻底锁死底层页面点击与滚动。
+  2. **跟手下拉关闭**：
+     - 顶部拖拽区（含 `.bs-handle` 与可选标题栏）绑定 `@touchstart / @touchmove.stop.prevent / @touchend / @touchcancel`（同时在内容区顶部未滚动时也支持下拉关闭）；
+     - 实时计算纵向位移 `dragOffsetY`，跟手施加 `transform: translateY(${dragOffsetY}px)`；
+     - 松手时若向下拖拽 `>= 70px` 或快速下划（`>= 35px` 且耗时 `< 220ms`）立即触发 `emit('close')`，否则平滑回弹至 `0`。
+  3. **内部独立滚动**：内容区使用 `<scroll-view scroll-y class="bs-body">`，保证长表单/长列表在抽屉内顺畅滚动且绝不穿透到底层页面。
 
 ### 1.3 版本号同步
-- `package.json`：`version: "1.0.4-2"`
-- `src/manifest.json`：`versionName: "1.0.4.2"`、`versionCode: "1042"`
-- `src/utils/store.js`：`APP_VERSION = '1.0.4.2'`
+- `package.json`：`version: "1.0.4-3"`
+- `src/manifest.json`：`versionName: "1.0.4.3"`、`versionCode: "1043"`
+- `src/utils/store.js`：`APP_VERSION = '1.0.4.3'`
 
 ---
 
 ## 二、任务拆解与验收标准
 
-### Task 1：升级版本号至 v1.0.4.2 并生成压缩 9 张网球视觉替换图
+### Task 1：升级版本号至 v1.0.4.3 并新建通用 `<BottomSheet>` 组件
 - **涉及文件**：
   - `package.json`、`src/manifest.json`、`src/utils/store.js`
-  - `src/static/images/hero-court-{2,3,4}.jpg`
-  - `src/static/images/profile-bench-{2,3,4}.jpg`
-  - `src/static/images/quote-banner-{2,3,4}.jpg`
+  - `src/components/BottomSheet.vue`（新建）
 - **验收标准**：
-  - 版本号全部更新为 `1.0.4.2` / `1042` / `1.0.4-2`；
-  - 9 张新图风格统一、无文字水印、清晰美观，且压缩后总增量控制在 ~500KB 以内。
+  - 版本号同步更新为 `1.0.4.3` / `1043` / `1.0.4-3`；
+  - `BottomSheet.vue` 具备全屏防穿透遮罩（`@touchmove.stop.prevent`、`z-index: 2500`）、顶部把手与标题栏跟手下拉关闭（阈值 `>= 70px` 或快划 `>= 35px`）、点击遮罩关闭、右上角 `✕` 关闭及内部 `<scroll-view scroll-y>` 滚动；符合 WXML 规范（无嵌套双引号、无 `*` 选择器）。
 - **状态**：`[x] 已完成`
 
-### Task 2：创建防重复视觉与标语轮换引擎 `src/utils/visualRotation.js`
-- **涉及文件**：
-  - `src/utils/visualRotation.js`（新建）
-- **导出符号与函数签名**：
-  - `export const HOME_HERO_IMAGES`: `string[]`（4 张）
-  - `export const HOME_SLOGANS`: `Array<{ line1: string, line2: string }>`（6 组）
-  - `export const HOME_QUOTE_BANNERS`: `Array<{ image: string, title: string, subtitle: string }>`（结合 4 张 Banner 图 + 6 组语录）
-  - `export const PROFILE_HERO_IMAGES`: `string[]`（4 张）
-  - `export const PROFILE_MOTTO_BANNERS`: `Array<{ image: string, line1: string, line2: string, en1: string, en2: string }>`（结合 4 张 Banner 图 + 6 组中英文标语）
-  - `export function pickNextVariant(slotKey, pool): any`（读取并更新本地存储，严格排除 `lastIndex`）
-  - `export function getHomeVisuals(): { heroImage, slogan, quoteBg, quote }`
-  - `export function getProfileVisuals(): { heroImage, bannerImage, motto }`
-- **验收标准**：
-  - 连续调用 20 次 `getHomeVisuals()` 和 `getProfileVisuals()`，相邻两次的 `heroImage`、`slogan`、`bannerImage`、`motto` 零重复。
-- **状态**：`[x] 已完成`
-
-### Task 3：接入「首页」动态头图、标语与底部 Banner
-- **涉及文件**：
-  - `src/pages/index/index.vue`
-- **核心改动**：
-  - 导入 `getHomeVisuals` from `'../../utils/visualRotation.js'`；
-  - 新增响应式状态 `homeVisuals = ref(getHomeVisuals())`，并在 `onShow()` 中刷新 `homeVisuals.value = getHomeVisuals()`；
-  - 将顶部头图 `:src="homeVisuals.heroImage"`、顶部双行标语 `homeVisuals.slogan.line1 / line2`、底部语录卡背景 `:src="homeVisuals.quoteBg"` 及语录文案动态绑定。
-- **验收标准**：
-  - 每次进入或切换回首页，头图、标语与底部 Banner 自动替换为与上次不同的组合，图片无破图、无布局抖动。
-- **状态**：`[x] 已完成`
-
-### Task 4：接入「我的」页面动态头图与激励 Banner
+### Task 2：改造「我的」页面 4 个核心弹窗接入 `<BottomSheet>`
 - **涉及文件**：
   - `src/pages/profile/index.vue`
-- **核心改动**：
-  - 导入 `getProfileVisuals` from `'../../utils/visualRotation.js'`；
-  - 新增响应式状态 `profileVisuals = ref(getProfileVisuals())`，并在 `onShow()` 中刷新 `profileVisuals.value = getProfileVisuals()`；
-  - 将顶部头图 `:src="profileVisuals.heroImage"`、中间激励 Banner 背景 `:src="profileVisuals.bannerImage"` 与标语 `profileVisuals.motto.line1 / line2 / en1 / en2` 动态绑定。
+- **覆盖弹窗**：
+  - 个人档案编辑弹窗（`showEditSheet`）
+  - 网球人格弹窗（`showPersonaSheet`）
+  - 球员名片弹窗（`showCardModal`）
+  - 设置与关于弹窗（`showSettingsSheet`）
 - **验收标准**：
-  - 每次进入或切换回「我的」页面，头图、Banner 图与中英文标语自动替换为与上次不同的组合。
+  - 4 个弹窗全部具备全屏暗色防穿透遮罩、跟手下拉关闭、点击遮罩关闭与 `✕` 关闭按钮；弹窗打开时底层页面不可滚动、不可点击。
 - **状态**：`[x] 已完成`
 
-### Task 5：单元测试、微信小程序构建与主包体积校验、浏览器端到端 QA 与 Git 推送
+### Task 3：改造「数据」页支出构成弹窗、记录详情与日历弹窗、装备编辑弹窗接入 `<BottomSheet>`
+- **涉及文件**：
+  - `src/pages/stats/index.vue`（`showExpenseModal` 支出构成弹窗）
+  - `src/components/SessionDetailSheet.vue`（单场/支出记录详情弹窗）
+  - `src/components/CalendarSheet.vue`（打球日历弹窗）
+  - `src/pages/equipment/index.vue`（球拍编辑弹窗 `showSheet`）
+- **验收标准**：
+  - 上述所有弹窗均支持下拉关闭、点击遮罩关闭且遮罩阻断底层页面一切操作与滚动，原有业务功能完全保留。
+- **状态**：`[x] 已完成`
+
+### Task 4：为「记录」页各类选择弹窗与地图选场/登录弹窗补齐遮罩防穿透
+- **涉及文件**：
+  - `src/pages/record/index.vue`（自定义时长、打球类型、时段、支出金额键盘、分类管理、本场感受共 6 个 `.ta-mask` 弹窗补齐 `@touchmove.stop.prevent` 与下拉关闭支持）
+  - `src/components/VenueMapSheet.vue`、`src/components/WeChatLoginSheet.vue`（`.ta-mask` 补齐 `@touchmove.stop.prevent`）
+- **验收标准**：
+  - 全应用所有底部弹窗打开时均无法滚动或操作后方页面。
+- **状态**：`[x] 已完成`
+
+### Task 5：微信小程序构建校验、浏览器端到端 QA 与 Git 推送发布
 - **验证项**：
-  1. Node 单元测试：连续 20 次调用 `getHomeVisuals()` / `getProfileVisuals()`，断言相邻两次零重复且所有图片文件均存在于 `src/static/images/`；
-  2. `npm run build:mp-weixin` + 静态校验 + 确认主包总体积 < `1.8 MB`；
-  3. 浏览器端到端 QA：连续两次访问 `#/` 与 `#/pages/profile/index`，核对每次访问的头图/标语/Banner 图片 src 与文案确实发生变化，且所有图片正常加载无破图、0 JS 报错；
-  4. 更新 `TASKS.md`、提交代码、打标签 `v1.0.4.2` 并推送至 `origin main --tags`。
+  1. `npm run build:mp-weixin` + WXML / JSON / WXSS 静态校验；
+  2. 浏览器端到端 QA（移动端视口 `375×812`）：
+     - 在「我的」页依次打开**球员名片、网球人格、个人档案、设置**弹窗，验证遮罩覆盖全屏（底层无法点击）、模拟下拉手势可成功关闭弹窗、点击遮罩与 `✕` 均可关闭；
+     - 在「数据」页打开**支出构成弹窗**，验证遮罩与下拉关闭正常；
+     - 0 JS 控制台报错。
+  3. 更新 `TASKS.md`、提交代码、打标签 `v1.0.4.3` 并推送至 `origin main --tags`。
 - **状态**：`[x] 已完成`

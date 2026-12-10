@@ -75,11 +75,11 @@
     </view>
 
     <!-- Add / Edit Racket Sheet -->
-    <view v-if="showSheet" class="ta-mask" @tap="showSheet = false">
-      <view class="ta-sheet" @tap.stop>
-        <view class="ta-sheet-handle"></view>
-        <view class="sh-head">{{ draft.id ? '编辑球拍档案' : '添加新球拍' }}</view>
-
+    <BottomSheet
+      :visible="showSheet"
+      :title="draft.id ? '编辑球拍档案' : '添加新球拍'"
+      @close="showSheet = false"
+    >
         <view class="f-group">
           <text class="f-lbl">球拍型号名称</text>
           <input v-model="draft.name" class="f-input" placeholder="如：Wilson Blade 98 V9" />
@@ -139,8 +139,7 @@
           <view v-if="draft.id" class="del-btn" @tap="handleDelete">删除</view>
           <view class="ta-btn-primary save-btn-flex" @tap="handleSave">保存球拍</view>
         </view>
-      </view>
-    </view>
+    </BottomSheet>
   </view>
 </template>
 
@@ -151,6 +150,7 @@ import { requireAuth } from '../../utils/auth'
 import { store, getTodayStr, saveRacket, deleteRacket } from '../../utils/store'
 import { getRacketSvg } from '../../utils/icons'
 import { getRacketImage } from '../../data/racketsCatalog.js'
+import BottomSheet from '../../components/BottomSheet.vue'
 
 onShow(() => {
   requireAuth()

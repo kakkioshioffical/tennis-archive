@@ -3,6 +3,7 @@
   "navigationStyle": "custom",
   "navigationBarTextStyle": "black",
   "usingComponents": {
-    "venue-map-sheet": "../../components/VenueMapSheet"
+    "venue-map-sheet": "../../components/VenueMapSheet",
+    "bottom-sheet": "../../components/BottomSheet"
   }
 }

@@ -3,6 +3,7 @@
   "navigationStyle": "custom",
   "navigationBarTextStyle": "white",
   "usingComponents": {
-    "session-detail-sheet": "../../components/SessionDetailSheet"
+    "session-detail-sheet": "../../components/SessionDetailSheet",
+    "bottom-sheet": "../../components/BottomSheet"
   }
 }

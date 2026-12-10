@@ -154,11 +154,7 @@
     </view>
 
     <!-- 1. Edit Profile Sheet -->
-    <view v-if="showEditSheet" class="ta-mask" @tap="showEditSheet = false">
-      <view class="ta-sheet" @tap.stop>
-        <view class="ta-sheet-handle"></view>
-        <view class="sh-head">编辑个人网球档案</view>
-
+    <BottomSheet :visible="showEditSheet" title="编辑个人网球档案" @close="showEditSheet = false">
         <view class="f-group">
           <text class="f-lbl">球友昵称</text>
           <input v-model="draft.nickname" class="f-input" maxlength="16" placeholder="输入你的昵称" />
@@ -219,15 +215,10 @@
         </view>
 
         <view class="ta-btn-primary sh-save-btn" @tap="saveProfileEdit">保存档案</view>
-      </view>
-    </view>
+    </BottomSheet>
 
     <!-- 2. Tennis Personality Sheet -->
-    <view v-if="showPersonaSheet" class="ta-mask" @tap="showPersonaSheet = false">
-      <view class="ta-sheet" @tap.stop>
-        <view class="ta-sheet-handle"></view>
-        <view class="sh-head">🏆 我的网球人格</view>
-
+    <BottomSheet :visible="showPersonaSheet" title="🏆 我的网球人格" @close="showPersonaSheet = false">
         <view class="persona-hero-card">
           <view class="ph-tag">{{ currentPersona.badge }}</view>
           <view class="ph-title">{{ currentPersona.title }}</view>
@@ -248,13 +239,10 @@
             <view class="p-opt-sub">{{ p.badge }}</view>
           </view>
         </view>
-      </view>
-    </view>
+    </BottomSheet>
 
     <!-- 3. Shareable Player ID Card Modal -->
-    <view v-if="showCardModal" class="ta-mask" @tap="showCardModal = false">
-      <view class="ta-sheet" @tap.stop>
-        <view class="ta-sheet-handle"></view>
+    <BottomSheet :visible="showCardModal" title="球员名片" @close="showCardModal = false">
         <view class="player-id-card">
           <view class="pic-top">
             <image class="pic-av" :src="displayAvatar" mode="aspectFill" />
@@ -284,14 +272,10 @@
           </view>
         </view>
         <view class="ta-btn-primary sh-save-btn" @tap="showCardModal = false">收起球员名片</view>
-      </view>
-    </view>
+    </BottomSheet>
 
     <!-- 4. Settings Sheet -->
-    <view v-if="showSettingsSheet" class="ta-mask" @tap="showSettingsSheet = false">
-      <view class="ta-sheet" @tap.stop>
-        <view class="ta-sheet-handle"></view>
-        <view class="sh-head">设置与关于</view>
+    <BottomSheet :visible="showSettingsSheet" title="设置与关于" @close="showSettingsSheet = false">
         <view class="f-group">
           <text class="f-lbl">体重（kg，用于精确估算每小时燃脂千卡）</text>
           <input v-model="weightDraft" type="number" class="f-input num" placeholder="65" />
@@ -303,8 +287,7 @@
         </view>
         <view class="ta-btn-primary sh-save-btn" @tap="saveSettings">保存设置</view>
         <view v-if="authState.isLoggedIn" class="logout-btn" @tap="handleLogout">退出微信登录（切回游客模式）</view>
-      </view>
-    </view>
+    </BottomSheet>
 
     <WeChatLoginSheet :visible="showLoginSheet" @close="showLoginSheet = false" />
   </view>
@@ -327,6 +310,7 @@ import { authState, GUEST_UID, logoutWeChat, requireAuth } from '../../utils/aut
 import { PROFILE_TILE_ICONS, UI_ICONS } from '../../utils/icons'
 import { getProfileVisuals } from '../../utils/visualRotation.js'
 import WeChatLoginSheet from '../../components/WeChatLoginSheet.vue'
+import BottomSheet from '../../components/BottomSheet.vue'
 
 const sys = uni.getSystemInfoSync ? uni.getSystemInfoSync() : { statusBarHeight: 20 }
 const statusBarPx = Math.max(18, sys.statusBarHeight || 20)

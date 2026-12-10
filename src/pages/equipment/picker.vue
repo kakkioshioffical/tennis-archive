@@ -143,7 +143,7 @@
     </scroll-view>
 
     <!-- 详情弹窗 -->
-    <view v-if="selectedRacket" class="ta-mask" @tap="closeDetail">
+    <view v-if="selectedRacket" class="ta-mask" @tap="closeDetail" @touchmove.stop.prevent>
       <view class="pk-sheet" @tap.stop>
         <view class="ta-sheet-head">
           <image

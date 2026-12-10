@@ -215,25 +215,22 @@
     </view>
 
     <!-- Expense Breakdown Modal -->
-    <view v-if="showExpenseModal" class="ta-mask" @tap="showExpenseModal = false">
-      <view class="ta-sheet" @tap.stop>
-        <view class="ta-sheet-handle"></view>
-        <view class="eb-head">
-          <text class="eb-title">{{ costTitle }}构成（¥{{ formatMoney(metrics.cost) }}）</text>
-          <text class="eb-close" @tap="showExpenseModal = false">✕</text>
+    <BottomSheet
+      :visible="showExpenseModal"
+      :title="costTitle + '构成（¥' + formatMoney(metrics.cost) + '）'"
+      @close="showExpenseModal = false"
+    >
+      <view v-if="expenseBreakdown.length === 0" class="empty-box">暂无支出数据</view>
+      <view v-for="eb in expenseBreakdown" :key="eb.id" class="eb-row">
+        <view class="eb-top">
+          <text class="eb-name">{{ eb.name }}</text>
+          <text class="eb-val num">¥{{ formatMoney(eb.amount) }}（{{ eb.percent }}%）</text>
         </view>
-        <view v-if="expenseBreakdown.length === 0" class="empty-box">暂无支出数据</view>
-        <view v-for="eb in expenseBreakdown" :key="eb.id" class="eb-row">
-          <view class="eb-top">
-            <text class="eb-name">{{ eb.name }}</text>
-            <text class="eb-val num">¥{{ formatMoney(eb.amount) }}（{{ eb.percent }}%）</text>
-          </view>
-          <view class="eb-bar-bg">
-            <view class="eb-bar-fill" :style="{ width: eb.percent + '%' }"></view>
-          </view>
+        <view class="eb-bar-bg">
+          <view class="eb-bar-fill" :style="{ width: eb.percent + '%' }"></view>
         </view>
       </view>
-    </view>
+    </BottomSheet>
 
     <SessionDetailSheet :session="activeSession" @close="activeSession = null" />
   </view>
@@ -254,6 +251,7 @@ import {
 } from '../../utils/store'
 import { UI_ICONS } from '../../utils/icons'
 import SessionDetailSheet from '../../components/SessionDetailSheet.vue'
+import BottomSheet from '../../components/BottomSheet.vue'
 
 onShow(() => {
   requireAuth()

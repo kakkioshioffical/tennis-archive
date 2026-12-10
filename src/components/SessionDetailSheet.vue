@@ -1,8 +1,10 @@
 <template>
-  <view v-if="session" class="ta-mask" @tap="emit('close')">
-    <view class="ta-sheet" @tap.stop>
-      <view class="ta-sheet-handle"></view>
-
+  <BottomSheet
+    :visible="!!session"
+    :title="session ? (session.isExpenseOnly ? '单独支出详情' : '上场记录详情') : ''"
+    @close="emit('close')"
+  >
+    <view v-if="session">
       <view class="sd-head">
         <view>
           <view class="sd-date num">{{ formatMonthDayCN(session.date) }} ({{ getWeekdayLabel(session.date) }})</view>
@@ -11,7 +13,6 @@
             <text v-if="session.slot"> · {{ session.slot }}</text>
           </view>
         </view>
-        <view class="sd-close" @tap="emit('close')">✕</view>
       </view>
 
       <view class="sd-kpi-grid">
@@ -73,7 +74,7 @@
         <view class="sd-btn ta-btn-primary" @tap="onEdit">编辑本场</view>
       </view>
     </view>
-  </view>
+  </BottomSheet>
 </template>
 
 <script setup>
@@ -86,6 +87,7 @@ import {
   formatMoney,
   deleteSessionById
 } from '../utils/store'
+import BottomSheet from './BottomSheet.vue'
 
 const props = defineProps({
   session: { type: Object, default: null }

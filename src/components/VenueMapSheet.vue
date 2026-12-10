@@ -1,5 +1,5 @@
 <template>
-  <view v-if="visible" class="ta-mask" @tap="handleMaskTap">
+  <view v-if="visible" class="ta-mask" @tap="handleMaskTap" @touchmove.stop.prevent>
     <view class="vm-sheet" @tap.stop>
       <view class="vm-header">
         <text class="vm-title">选择网球场</text>

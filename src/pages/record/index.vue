@@ -223,23 +223,23 @@
     <!-- ====== Bottom Sheets ====== -->
 
     <!-- 1. Custom Duration Sheet -->
-    <view v-if="showCustomDurationModal" class="ta-mask" @tap="showCustomDurationModal = false">
-      <view class="ta-sheet" @tap.stop>
-        <view class="ta-sheet-handle"></view>
-        <view class="sh-title">自定义上场时长</view>
-        <view class="chip-grid">
-          <view
-            v-for="d in [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4]"
-            :key="d"
-            class="opt-chip num"
-            :class="{ 'is-sel': form.duration === d }"
-            @tap="applyCustomDuration(d)"
-          >
-            {{ d }} 小时
-          </view>
+    <BottomSheet
+      :visible="showCustomDurationModal"
+      title="自定义上场时长"
+      @close="showCustomDurationModal = false"
+    >
+      <view class="chip-grid">
+        <view
+          v-for="d in [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4]"
+          :key="d"
+          class="opt-chip num"
+          :class="{ 'is-sel': form.duration === d }"
+          @tap="applyCustomDuration(d)"
+        >
+          {{ d }} 小时
         </view>
       </view>
-    </view>
+    </BottomSheet>
 
     <!-- 2. Venue Map Sheet -->
     <VenueMapSheet
@@ -251,152 +251,151 @@
     />
 
     <!-- 3. Play Type Sheet -->
-    <view v-if="showTypeSheet" class="ta-mask" @tap="showTypeSheet = false">
-      <view class="ta-sheet" @tap.stop>
-        <view class="ta-sheet-handle"></view>
-        <view class="sh-title">选择打球类型</view>
-        <view class="chip-grid">
-          <view
-            v-for="pt in PLAY_TYPES"
-            :key="pt"
-            class="opt-chip"
-            :class="{ 'is-sel': form.playType === pt }"
-            @tap="selectPlayType(pt)"
-          >
-            {{ pt }}
-          </view>
+    <BottomSheet
+      :visible="showTypeSheet"
+      title="选择打球类型"
+      @close="showTypeSheet = false"
+    >
+      <view class="chip-grid">
+        <view
+          v-for="pt in PLAY_TYPES"
+          :key="pt"
+          class="opt-chip"
+          :class="{ 'is-sel': form.playType === pt }"
+          @tap="selectPlayType(pt)"
+        >
+          {{ pt }}
         </view>
       </view>
-    </view>
+    </BottomSheet>
 
     <!-- 4. Time Slot Sheet -->
-    <view v-if="showSlotSheet" class="ta-mask" @tap="showSlotSheet = false">
-      <view class="ta-sheet" @tap.stop>
-        <view class="ta-sheet-handle"></view>
-        <view class="sh-title">选择打球时段</view>
-        <view class="chip-grid">
-          <view
-            v-for="sl in TIME_SLOTS"
-            :key="sl"
-            class="opt-chip"
-            :class="{ 'is-sel': form.slot === sl }"
-            @tap="selectSlot(sl)"
-          >
-            {{ sl }}
-          </view>
+    <BottomSheet
+      :visible="showSlotSheet"
+      title="选择打球时段"
+      @close="showSlotSheet = false"
+    >
+      <view class="chip-grid">
+        <view
+          v-for="sl in TIME_SLOTS"
+          :key="sl"
+          class="opt-chip"
+          :class="{ 'is-sel': form.slot === sl }"
+          @tap="selectSlot(sl)"
+        >
+          {{ sl }}
         </view>
       </view>
-    </view>
+    </BottomSheet>
 
     <!-- 5. Expense Amount Input Sheet -->
-    <view v-if="activeCategory" class="ta-mask" @tap="activeCategory = null">
-      <view class="ta-sheet" @tap.stop>
-        <view class="ta-sheet-handle"></view>
-        <view class="sh-title">记录「{{ activeCategory.name }}」支出</view>
-        <view class="amt-display-bar">
-          <view class="amt-display-left">
-            <text class="amt-prefix num">¥</text>
-            <text class="amt-value num" :class="{ 'is-placeholder': !amountDraft }">{{ amountDraft || '0' }}</text>
-            <view class="amt-caret"></view>
-          </view>
-          <view v-if="amountDraft" class="amt-clear-btn" @tap="onKeypadPress('clear')">清零</view>
+    <BottomSheet
+      :visible="!!activeCategory"
+      :title="activeCategory ? '记录「' + activeCategory.name + '」支出' : ''"
+      @close="activeCategory = null"
+    >
+      <view class="amt-display-bar">
+        <view class="amt-display-left">
+          <text class="amt-prefix num">¥</text>
+          <text class="amt-value num" :class="{ 'is-placeholder': !amountDraft }">{{ amountDraft || '0' }}</text>
+          <view class="amt-caret"></view>
         </view>
-        <view class="sh-sec-lbl">快捷金额</view>
-        <view class="chip-grid">
-          <view
-            v-for="q in quickAmounts"
-            :key="q"
-            class="opt-chip num"
-            :class="{ 'is-sel': amountDraft === String(q) }"
-            @tap="amountDraft = String(q)"
-          >
-            ¥{{ q }}
-          </view>
-        </view>
-        <view class="num-keypad">
-          <view
-            v-for="k in KEYPAD_KEYS"
-            :key="k"
-            class="kp-key num"
-            @tap="onKeypadPress(k)"
-          >
-            {{ k === 'del' ? '⌫' : k }}
-          </view>
-        </view>
-        <view class="ta-btn-primary sh-full-btn" @tap="confirmAmount">确定</view>
+        <view v-if="amountDraft" class="amt-clear-btn" @tap="onKeypadPress('clear')">清零</view>
       </view>
-    </view>
+      <view class="sh-sec-lbl">快捷金额</view>
+      <view class="chip-grid">
+        <view
+          v-for="q in quickAmounts"
+          :key="q"
+          class="opt-chip num"
+          :class="{ 'is-sel': amountDraft === String(q) }"
+          @tap="amountDraft = String(q)"
+        >
+          ¥{{ q }}
+        </view>
+      </view>
+      <view class="num-keypad">
+        <view
+          v-for="k in KEYPAD_KEYS"
+          :key="k"
+          class="kp-key num"
+          @tap="onKeypadPress(k)"
+        >
+          {{ k === 'del' ? '⌫' : k }}
+        </view>
+      </view>
+      <view class="ta-btn-primary sh-full-btn" @tap="confirmAmount">确定</view>
+    </BottomSheet>
 
     <!-- 6. Category Manager Sheet -->
-    <view v-if="showCategorySheet" class="ta-mask" @tap="showCategorySheet = false">
-      <view class="ta-sheet" @tap.stop>
-        <view class="ta-sheet-handle"></view>
-        <view class="sh-title">管理支出分类</view>
-        <view class="input-box-row">
-          <input
-            v-model="newCatName"
-            class="sh-input"
-            maxlength="4"
-            placeholder="新增分类（如：穿线、买球、装备）"
-          />
-          <view class="ta-btn-primary sh-mini-btn" @tap="handleAddCategory">添加</view>
-        </view>
-        <view class="sh-sec-lbl">当前分类</view>
-        <view class="chip-wrap">
-          <view v-for="c in store.categories" :key="c.id" class="cat-manage-chip">
-            <text>{{ c.name }}</text>
-            <text v-if="!c.builtin" class="cat-del-x" @tap="removeCategory(c.id)">✕</text>
-          </view>
+    <BottomSheet
+      :visible="showCategorySheet"
+      title="管理支出分类"
+      @close="showCategorySheet = false"
+    >
+      <view class="input-box-row">
+        <input
+          v-model="newCatName"
+          class="sh-input"
+          maxlength="4"
+          placeholder="新增分类（如：穿线、买球、装备）"
+        />
+        <view class="ta-btn-primary sh-mini-btn" @tap="handleAddCategory">添加</view>
+      </view>
+      <view class="sh-sec-lbl">当前分类</view>
+      <view class="chip-wrap">
+        <view v-for="c in store.categories" :key="c.id" class="cat-manage-chip">
+          <text>{{ c.name }}</text>
+          <text v-if="!c.builtin" class="cat-del-x" @tap="removeCategory(c.id)">✕</text>
         </view>
       </view>
-    </view>
+    </BottomSheet>
 
     <!-- 7. Mood & Technical Feeling Sheet -->
-    <view v-if="showFeelSheet" class="ta-mask" @tap="showFeelSheet = false">
-      <view class="ta-sheet" @tap.stop>
-        <view class="ta-sheet-handle"></view>
-        <view class="sh-title">{{ form.isExpenseOnly ? '支出备注' : '本场表现与技术感受' }}</view>
-
-        <template v-if="!form.isExpenseOnly">
-          <view class="sh-sec-lbl">今日状态</view>
-          <view class="mood-row">
-            <view
-              v-for="m in MOOD_OPTIONS"
-              :key="m.key"
-              class="mood-pill"
-              :class="{ 'is-sel': form.mood === m.key }"
-              @tap="form.mood = form.mood === m.key ? '' : m.key"
-            >
-              <text class="mood-em">{{ m.emoji }}</text>
-              <text class="mood-txt">{{ m.label }}</text>
-            </view>
+    <BottomSheet
+      :visible="showFeelSheet"
+      :title="form.isExpenseOnly ? '支出备注' : '本场表现与技术感受'"
+      @close="showFeelSheet = false"
+    >
+      <template v-if="!form.isExpenseOnly">
+        <view class="sh-sec-lbl">今日状态</view>
+        <view class="mood-row">
+          <view
+            v-for="m in MOOD_OPTIONS"
+            :key="m.key"
+            class="mood-pill"
+            :class="{ 'is-sel': form.mood === m.key }"
+            @tap="form.mood = form.mood === m.key ? '' : m.key"
+          >
+            <text class="mood-em">{{ m.emoji }}</text>
+            <text class="mood-txt">{{ m.label }}</text>
           </view>
+        </view>
 
-          <view class="sh-sec-lbl">技术亮点标签</view>
-          <view class="chip-wrap">
-            <view
-              v-for="tg in TECH_TAGS"
-              :key="tg"
-              class="opt-chip"
-              :class="{ 'is-sel': form.tags.includes(tg) }"
-              @tap="toggleTechTag(tg)"
-            >
-              {{ tg }}
-            </view>
+        <view class="sh-sec-lbl">技术亮点标签</view>
+        <view class="chip-wrap">
+          <view
+            v-for="tg in TECH_TAGS"
+            :key="tg"
+            class="opt-chip"
+            :class="{ 'is-sel': form.tags.includes(tg) }"
+            @tap="toggleTechTag(tg)"
+          >
+            {{ tg }}
           </view>
-        </template>
+        </view>
+      </template>
 
-        <view class="sh-sec-lbl">手记心得</view>
-        <textarea
-          v-model="form.note"
-          class="feel-textarea"
-          maxlength="200"
-          placeholder="写下今天的技术体会、比分或装备手感..."
-        />
+      <view class="sh-sec-lbl">手记心得</view>
+      <textarea
+        v-model="form.note"
+        class="feel-textarea"
+        maxlength="200"
+        placeholder="写下今天的技术体会、比分或装备手感..."
+      />
 
-        <view class="ta-btn-primary sh-full-btn" @tap="showFeelSheet = false">完成</view>
-      </view>
-    </view>
+      <view class="ta-btn-primary sh-full-btn" @tap="showFeelSheet = false">完成</view>
+    </BottomSheet>
   </view>
 </template>
 
@@ -422,6 +421,7 @@ import { UI_ICONS, CATEGORY_ICONS, getRacketSvg } from '../../utils/icons'
 import { getRacketImage } from '../../data/racketsCatalog.js'
 import { authState, requireAuth } from '../../utils/auth'
 import VenueMapSheet from '../../components/VenueMapSheet.vue'
+import BottomSheet from '../../components/BottomSheet.vue'
 
 const sys = uni.getSystemInfoSync ? uni.getSystemInfoSync() : { statusBarHeight: 20 }
 const statusBarPx = Math.max(16, Number(sys.statusBarHeight || 20))

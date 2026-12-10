@@ -1,5 +1,5 @@
 <template>
-  <view v-if="visible" class="wx-sheet-mask" @tap="handleMaskTap">
+  <view v-if="visible" class="wx-sheet-mask" @tap="handleMaskTap" @touchmove.stop.prevent>
     <view class="wx-sheet" @tap.stop>
       <view class="wx-sheet-header">
         <text class="wx-sheet-title">微信登录</text>

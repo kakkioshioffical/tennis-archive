@@ -1,8 +1,6 @@
 <template>
-  <view v-if="visible" class="ta-mask" @tap="close">
-    <view class="ta-sheet cal-sheet" @tap.stop>
-      <view class="ta-sheet-handle"></view>
-
+  <BottomSheet :visible="visible" title="打球日历" @close="close">
+    <view class="cal-sheet">
       <!-- Header -->
       <view class="cal-header">
         <view class="cal-title-wrap">
@@ -14,7 +12,6 @@
             <view class="cal-sub">每一次上场，都留下印记。</view>
           </view>
         </view>
-        <view class="cal-close-btn" @tap="close">✕</view>
       </view>
 
       <!-- Year Switcher -->
@@ -109,13 +106,14 @@
         </view>
       </view>
     </view>
-  </view>
+  </BottomSheet>
 </template>
 
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { store, formatMonthDayCN, getWeekdayLabel } from '../utils/store'
 import { UI_ICONS } from '../utils/icons'
+import BottomSheet from './BottomSheet.vue'
 
 const props = defineProps({
   visible: { type: Boolean, default: false }
