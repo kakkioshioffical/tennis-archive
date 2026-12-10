@@ -102,7 +102,7 @@
             v-model="searchKeyword"
             class="vm-input"
             confirm-type="search"
-            placeholder="搜索网球场关键词（如：奥体、室内、朝阳）"
+            placeholder="搜索网球场关键词"
             @input="handleKeywordInput"
             @confirm="handleKeywordSearch()"
           />
