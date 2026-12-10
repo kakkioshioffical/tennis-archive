@@ -1,6 +1,8 @@
 // 地理位置与网球场 POI 抓取服务
 // 纯 uni API 实现，零 DOM 依赖，兼容微信小程序与 H5
 
+import { getActiveMapProvider } from '../config/map.js'
+
 export const DEFAULT_COORDS = {
   latitude: 30.2302,
   longitude: 120.2289,
@@ -15,7 +17,8 @@ export const CITY_CENTERS = [
   { name: '深圳', latitude: 22.5402, longitude: 114.0152 },
   { name: '广州', latitude: 23.1589, longitude: 113.3672 },
   { name: '成都', latitude: 30.5639, longitude: 104.065 },
-  { name: '武汉', latitude: 30.5389, longitude: 114.38 }
+  { name: '武汉', latitude: 30.5389, longitude: 114.38 },
+  { name: '贵阳', latitude: 26.5982, longitude: 106.7135 }
 ]
 
 // 搜索半径选项
@@ -195,6 +198,95 @@ export const BUILTIN_TENNIS_VENUES = [
     address: '武汉市江岸区沿江大道汉口江滩公园内',
     latitude: 30.5989,
     longitude: 114.2989
+  },
+  // 贵阳
+  {
+    id: 'gy_angpai_tennis',
+    name: '贵阳昂湃网球学练馆',
+    city: '贵阳',
+    address: '贵阳市云岩区贵阳国贸新印1950',
+    latitude: 26.588,
+    longitude: 106.7185
+  },
+  {
+    id: 'gy_ct_tennis',
+    name: 'CT.Tennis 网球学练馆',
+    city: '贵阳',
+    address: '贵阳市云岩区宝山北路附近',
+    latitude: 26.5965,
+    longitude: 106.715
+  },
+  {
+    id: 'gy_aipai_tennis',
+    name: '艾派网球馆',
+    city: '贵阳',
+    address: '贵阳市云岩区东山路附近',
+    latitude: 26.6012,
+    longitude: 106.726
+  },
+  {
+    id: 'gy_jingdianshidai_tennis',
+    name: '经典时代网球场',
+    city: '贵阳',
+    address: '贵阳市云岩区中华北路经典时代',
+    latitude: 26.591,
+    longitude: 106.7115
+  },
+  {
+    id: 'gy_pianke_tennis',
+    name: '贵阳片刻(A.M)网球学练馆',
+    city: '贵阳',
+    address: '贵阳市南明区油榨街附近',
+    latitude: 26.5815,
+    longitude: 106.7295
+  },
+  {
+    id: 'gy_zhihuilongcheng_tennis',
+    name: '智慧龙城网球场',
+    city: '贵阳',
+    address: '贵阳市云岩区智慧龙城社区内',
+    latitude: 26.594,
+    longitude: 106.688
+  },
+  {
+    id: 'gy_yutian_tennis',
+    name: '贵州玉田体育运动村',
+    city: '贵阳',
+    address: '贵阳市云岩区北京西路附近',
+    latitude: 26.5845,
+    longitude: 106.696
+  },
+  {
+    id: 'gy_zhiwuyuan_tennis',
+    name: '植物园网球场',
+    city: '贵阳',
+    address: '贵阳市云岩区鹿冲关路植物园内',
+    latitude: 26.572,
+    longitude: 106.701
+  },
+  {
+    id: 'gy_qifan_tennis',
+    name: '起凡网球俱乐部',
+    city: '贵阳',
+    address: '贵阳市观山湖区大关附近',
+    latitude: 26.625,
+    longitude: 106.7025
+  },
+  {
+    id: 'gy_yunmanbu_tennis',
+    name: '云漫步网球俱乐部(甘平路店)',
+    city: '贵阳',
+    address: '贵阳市南明区甘平路',
+    latitude: 26.561,
+    longitude: 106.689
+  },
+  {
+    id: 'gy_weirui_tennis',
+    name: '葳蕤网球场',
+    city: '贵阳',
+    address: '贵阳市南明区机场路附近',
+    latitude: 26.558,
+    longitude: 106.742
   }
 ]
 
@@ -314,6 +406,179 @@ export function getUserLocation() {
   })
 }
 
+// 通用 uni.request 封装，返回解析后的 JSON 或 null
+function requestJson({ url, method = 'GET', data, header, timeout = 4000 }) {
+  return new Promise((resolve) => {
+    try {
+      if (typeof uni === 'undefined' || typeof uni.request !== 'function') {
+        resolve(null)
+        return
+      }
+      uni.request({
+        url,
+        method,
+        data,
+        header,
+        timeout,
+        success: (res) => {
+          try {
+            const body = res && res.data
+            const parsed = typeof body === 'string' ? JSON.parse(body) : body
+            resolve(parsed || null)
+          } catch (e) {
+            resolve(null)
+          }
+        },
+        fail: () => resolve(null)
+      })
+    } catch (e) {
+      resolve(null)
+    }
+  })
+}
+
+function clampRadius(radiusMeters) {
+  return Math.min(50000, Math.max(1000, Math.round(Number(radiusMeters) || 20000)))
+}
+
+function stripCitySuffix(name) {
+  return String(name || '').replace(/市$/, '')
+}
+
+// 高德地图：周边网球场 POI
+async function fetchAmapTennisPois({
+  latitude,
+  longitude,
+  keyword = '',
+  radiusMeters = 20000,
+  key = ''
+} = {}) {
+  if (!key) return []
+  const kw = String(keyword || '').trim()
+  const isGeneric = !kw || ['网球场', '网球', '附近网球场', '附近全部'].indexOf(kw) >= 0
+  const data = {
+    key,
+    location: Number(longitude) + ',' + Number(latitude),
+    keywords: kw || '网球场',
+    radius: clampRadius(radiusMeters),
+    offset: 20,
+    page: 1,
+    sortrule: 'distance'
+  }
+  if (isGeneric) data.types = '080105'
+
+  const parsed = await requestJson({
+    url: 'https://restapi.amap.com/v3/place/around',
+    method: 'GET',
+    data,
+    timeout: 4000
+  })
+  if (!parsed || String(parsed.status) !== '1' || !Array.isArray(parsed.pois)) {
+    return []
+  }
+  const list = []
+  parsed.pois.forEach((p) => {
+    if (!p || !p.name) return
+    const loc = String(p.location || '').split(',')
+    const lng = Number(loc[0])
+    const lat = Number(loc[1])
+    if (!isFinite(lat) || !isFinite(lng)) return
+    list.push({
+      id: 'amap_' + p.id,
+      name: p.name,
+      city: stripCitySuffix(p.cityname),
+      address: typeof p.address === 'string' ? p.address : p.adname || '',
+      latitude: lat,
+      longitude: lng,
+      source: 'amap'
+    })
+  })
+  return list
+}
+
+// 高德地图：逆地理编码获取城市
+async function reverseGeocodeAmap(latitude, longitude, key = '') {
+  if (!key) return ''
+  const parsed = await requestJson({
+    url: 'https://restapi.amap.com/v3/geocode/regeo',
+    method: 'GET',
+    data: {
+      key,
+      location: Number(longitude) + ',' + Number(latitude)
+    },
+    timeout: 4000
+  })
+  if (!parsed || String(parsed.status) !== '1' || !parsed.regeocode) return ''
+  const comp = parsed.regeocode.addressComponent || {}
+  let city = comp.city
+  if (Array.isArray(city)) city = city[0] || ''
+  if (!city) city = comp.province || ''
+  return stripCitySuffix(city)
+}
+
+// 腾讯位置服务：周边网球场 POI
+async function fetchTencentTennisPois({
+  latitude,
+  longitude,
+  keyword = '',
+  radiusMeters = 20000,
+  key = ''
+} = {}) {
+  if (!key) return []
+  const kw = String(keyword || '').trim()
+  const radius = clampRadius(radiusMeters)
+  const parsed = await requestJson({
+    url: 'https://apis.map.qq.com/ws/place/v1/search',
+    method: 'GET',
+    data: {
+      key,
+      boundary: 'nearby(' + Number(latitude) + ',' + Number(longitude) + ',' + radius + ',1)',
+      keyword: kw || '网球场',
+      page_size: 20,
+      orderby: '_distance'
+    },
+    timeout: 4000
+  })
+  if (!parsed || Number(parsed.status) !== 0 || !Array.isArray(parsed.data)) {
+    return []
+  }
+  const list = []
+  parsed.data.forEach((p) => {
+    if (!p || !p.title || !p.location) return
+    const lat = Number(p.location.lat)
+    const lng = Number(p.location.lng)
+    if (!isFinite(lat) || !isFinite(lng)) return
+    const adInfo = p.ad_info || {}
+    list.push({
+      id: 'qq_' + p.id,
+      name: p.title,
+      city: stripCitySuffix(adInfo.city),
+      address: p.address || '',
+      latitude: lat,
+      longitude: lng,
+      source: 'tencent'
+    })
+  })
+  return list
+}
+
+// 腾讯位置服务：逆地理编码获取城市
+async function reverseGeocodeTencent(latitude, longitude, key = '') {
+  if (!key) return ''
+  const parsed = await requestJson({
+    url: 'https://apis.map.qq.com/ws/geocoder/v1/',
+    method: 'GET',
+    data: {
+      key,
+      location: Number(latitude) + ',' + Number(longitude)
+    },
+    timeout: 4000
+  })
+  if (!parsed || Number(parsed.status) !== 0 || !parsed.result) return ''
+  const comp = parsed.result.address_component || {}
+  return stripCitySuffix(comp.city)
+}
+
 // 通过 Overpass 接口抓取周边网球场 POI
 function fetchOnlineTennisPois({ latitude, longitude, radiusMeters = 12000 }) {
   return new Promise((resolve) => {
@@ -414,15 +679,44 @@ export async function queryVenuesByLocation({
     effectiveKw = rawKw
   }
 
+  const { provider, key } = getActiveMapProvider()
   let online = []
-  try {
-    online = await fetchOnlineTennisPois({
-      latitude: queryLat,
-      longitude: queryLng,
-      radiusMeters: radius
-    })
-  } catch (e) {
-    online = []
+  let usedProvider = 'builtin'
+
+  if (provider === 'amap' && key) {
+    const tasks = [
+      fetchAmapTennisPois({
+        latitude: queryLat,
+        longitude: queryLng,
+        keyword: effectiveKw,
+        radiusMeters: radius,
+        key
+      })
+    ]
+    if (!matchedCity) {
+      tasks.push(reverseGeocodeAmap(queryLat, queryLng, key))
+    }
+    const results = await Promise.all(tasks)
+    online = results[0] || []
+    if (!matchedCity && results[1]) city = results[1]
+    if (online.length) usedProvider = 'amap'
+  } else if (provider === 'tencent' && key) {
+    const tasks = [
+      fetchTencentTennisPois({
+        latitude: queryLat,
+        longitude: queryLng,
+        keyword: effectiveKw,
+        radiusMeters: radius,
+        key
+      })
+    ]
+    if (!matchedCity) {
+      tasks.push(reverseGeocodeTencent(queryLat, queryLng, key))
+    }
+    const results = await Promise.all(tasks)
+    online = results[0] || []
+    if (!matchedCity && results[1]) city = results[1]
+    if (online.length) usedProvider = 'tencent'
   }
 
   const builtin = BUILTIN_TENNIS_VENUES.map((v) => ({ ...v, source: 'builtin' }))
@@ -461,15 +755,14 @@ export async function queryVenuesByLocation({
   // 关键词过滤
   const genericKeywords = ['网球场', '网球', '附近网球场', '附近全部']
   const isGeneric = !effectiveKw || genericKeywords.indexOf(effectiveKw) >= 0
+  const target = String(effectiveKw || '').replace(/\s+/g, '').toLowerCase()
   const filtered = isGeneric
     ? nearby
     : nearby.filter((item) => {
-        const target = effectiveKw.toLowerCase()
-        return (
-          String(item.name || '').toLowerCase().includes(target) ||
-          String(item.address || '').toLowerCase().includes(target) ||
-          String(item.city || '').toLowerCase().includes(target)
-        )
+        const name = String(item.name || '').replace(/\s+/g, '').toLowerCase()
+        const address = String(item.address || '').replace(/\s+/g, '').toLowerCase()
+        const itemCity = String(item.city || '').replace(/\s+/g, '').toLowerCase()
+        return name.includes(target) || address.includes(target) || itemCity.includes(target)
       })
 
   // 按距离升序，返回前 16 条
@@ -482,7 +775,9 @@ export async function queryVenuesByLocation({
     city,
     radiusMeters: radius,
     keyword: rawKw,
-    totalNearbyCount
+    totalNearbyCount,
+    provider: usedProvider,
+    hasMapKey: provider !== 'none'
   }
 }
 

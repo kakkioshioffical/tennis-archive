@@ -46,6 +46,10 @@
         <view class="vm-status-wrap">
           <text class="vm-status">{{ summaryText }}</text>
           <text class="vm-status-hint">{{ locationHint }}</text>
+          <view class="vm-source-row">
+            <text class="vm-source-badge">{{ providerBadgeText }}</text>
+            <text class="vm-key-link" @tap="toggleKeyConfig">{{ showKeyConfig ? '收起配置' : '配置实时地图Key' }}</text>
+          </view>
         </view>
         <view class="vm-action-btns">
           <text class="vm-action-btn" @tap="initLocationAndFetch">重新定位</text>
@@ -53,6 +57,28 @@
           <text class="vm-action-btn vm-action-btn-primary" @tap="handleOpenNativeMap">微信地图选点</text>
           <!-- #endif -->
         </view>
+      </view>
+
+      <!-- 地图 Key 快捷配置面板 -->
+      <view v-if="showKeyConfig" class="vm-key-panel">
+        <view class="vm-key-field">
+          <text class="vm-key-label">高德 Web服务 Key</text>
+          <input
+            v-model="amapKeyInput"
+            class="vm-key-input"
+            placeholder="粘贴高德 Web服务 Key"
+          />
+        </view>
+        <view class="vm-key-field">
+          <text class="vm-key-label">腾讯位置服务 Key</text>
+          <input
+            v-model="tencentKeyInput"
+            class="vm-key-input"
+            placeholder="粘贴腾讯位置服务 Key"
+          />
+        </view>
+        <text class="vm-key-tip">填入任一免费 Key 即可启用全国实时网球场搜索</text>
+        <text class="vm-key-save" @tap="handleSaveMapKeys">保存并刷新</text>
       </view>
 
       <!-- 距离范围筛选栏 -->
@@ -71,13 +97,21 @@
 
       <!-- 关键词检索栏 -->
       <view class="vm-search-row">
-        <input
-          v-model="searchKeyword"
-          class="vm-input"
-          confirm-type="search"
-          placeholder="搜索网球场关键词（如：奥体、室内、朝阳）"
-          @confirm="handleKeywordSearch()"
-        />
+        <view class="vm-input-wrap">
+          <input
+            v-model="searchKeyword"
+            class="vm-input"
+            confirm-type="search"
+            placeholder="搜索网球场关键词（如：奥体、室内、朝阳）"
+            @input="handleKeywordInput"
+            @confirm="handleKeywordSearch()"
+          />
+          <text
+            v-if="searchKeyword.trim()"
+            class="vm-clear-btn"
+            @tap="handleClearKeyword"
+          >✕</text>
+        </view>
         <text class="vm-search-btn" @tap="handleKeywordSearch()">搜索球场</text>
       </view>
 
@@ -148,7 +182,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import {
   DEFAULT_COORDS,
   RADIUS_OPTIONS,
@@ -156,6 +190,7 @@ import {
   queryVenuesByLocation,
   resolveNearestCity
 } from '../utils/location'
+import { getMapKeyConfig, saveMapKeyConfig } from '../config/map'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -176,10 +211,23 @@ const selectedRadius = ref(20000)
 const activeCity = ref(DEFAULT_COORDS.city || '杭州')
 const totalNearbyCount = ref(0)
 const locationHint = ref('正在定位附近网球场...')
+const dataProvider = ref('builtin')
+const hasMapKey = ref(false)
+const showKeyConfig = ref(false)
+const amapKeyInput = ref('')
+const tencentKeyInput = ref('')
+
+let searchDebounceTimer = null
 
 const radiusOptions = RADIUS_OPTIONS
 
-const quickKeywords = ['附近全部', '奥体', '室内', '体育公园', '杭州', '北京', '上海', '深圳']
+const quickKeywords = ['附近全部', '贵阳', '奥体', '室内', '杭州', '北京', '上海', '深圳']
+
+const providerBadgeText = computed(() => {
+  if (dataProvider.value === 'amap') return '高德实时'
+  if (dataProvider.value === 'tencent') return '腾讯实时'
+  return '内置球场库'
+})
 
 const radiusLabel = computed(() => {
   const matched = RADIUS_OPTIONS.find((opt) => opt.meters === selectedRadius.value)
@@ -236,9 +284,55 @@ watch(
   (val) => {
     if (val) {
       initLocationAndFetch()
+    } else {
+      clearDebounceTimer()
     }
   }
 )
+
+onBeforeUnmount(() => {
+  clearDebounceTimer()
+})
+
+function clearDebounceTimer() {
+  if (searchDebounceTimer) {
+    clearTimeout(searchDebounceTimer)
+    searchDebounceTimer = null
+  }
+}
+
+function handleKeywordInput() {
+  clearDebounceTimer()
+  searchDebounceTimer = setTimeout(() => {
+    searchDebounceTimer = null
+    fetchVenuesForCurrentState()
+  }, 280)
+}
+
+function handleClearKeyword() {
+  clearDebounceTimer()
+  searchKeyword.value = ''
+  fetchVenuesForCurrentState()
+}
+
+function toggleKeyConfig() {
+  if (!showKeyConfig.value) {
+    const cfg = getMapKeyConfig()
+    amapKeyInput.value = cfg.amapKey || ''
+    tencentKeyInput.value = cfg.tencentKey || ''
+  }
+  showKeyConfig.value = !showKeyConfig.value
+}
+
+async function handleSaveMapKeys() {
+  saveMapKeyConfig({
+    amapKey: amapKeyInput.value,
+    tencentKey: tencentKeyInput.value
+  })
+  showKeyConfig.value = false
+  uni.showToast({ title: '地图配置已保存', icon: 'none' })
+  await fetchVenuesForCurrentState()
+}
 
 async function fetchVenuesForCurrentState(presetKw) {
   if (typeof presetKw === 'string') {
@@ -257,6 +351,8 @@ async function fetchVenuesForCurrentState(presetKw) {
     activeCity.value = res.city
     venues.value = Array.isArray(res.venues) ? res.venues : []
     totalNearbyCount.value = res.totalNearbyCount || 0
+    dataProvider.value = res.provider || 'builtin'
+    hasMapKey.value = !!res.hasMapKey
     activeVenueId.value = venues.value.length > 0 ? venues.value[0].id : ''
     statusMsg.value = summaryText.value
   } catch (e) {
@@ -518,6 +614,70 @@ function handleMaskTap() {
   margin-top: 4rpx;
 }
 
+.vm-source-row {
+  display: flex;
+  align-items: center;
+  margin-top: 8rpx;
+}
+
+.vm-source-badge {
+  font-size: 18rpx;
+  color: #1a5c43;
+  background: #e8f2ed;
+  border-radius: 16rpx;
+  padding: 4rpx 12rpx;
+  margin-right: 12rpx;
+}
+
+.vm-key-link {
+  font-size: 18rpx;
+  color: #4a9eff;
+}
+
+.vm-key-panel {
+  background: #f4f6f5;
+  border-radius: 16rpx;
+  padding: 20rpx;
+  margin-bottom: 16rpx;
+}
+
+.vm-key-field {
+  margin-bottom: 12rpx;
+}
+
+.vm-key-label {
+  font-size: 22rpx;
+  color: #16211b;
+  margin-bottom: 8rpx;
+  display: block;
+}
+
+.vm-key-input {
+  height: 68rpx;
+  line-height: 68rpx;
+  background: #ffffff;
+  border-radius: 12rpx;
+  padding: 0 16rpx;
+  font-size: 24rpx;
+  color: #16211b;
+}
+
+.vm-key-tip {
+  font-size: 20rpx;
+  color: #8a938d;
+  display: block;
+  margin-bottom: 12rpx;
+}
+
+.vm-key-save {
+  display: inline-block;
+  font-size: 24rpx;
+  color: #ffffff;
+  background: #1a5c43;
+  border-radius: 16rpx;
+  padding: 10rpx 28rpx;
+}
+
 .vm-radius-row {
   display: flex;
   align-items: center;
@@ -576,15 +736,28 @@ function handleMaskTap() {
   margin-bottom: 16rpx;
 }
 
+.vm-input-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  background: #f4f6f5;
+  border-radius: 16rpx;
+  padding: 0 20rpx;
+}
+
 .vm-input {
   flex: 1;
   height: 80rpx;
   line-height: 80rpx;
-  background: #f4f6f5;
-  border-radius: 16rpx;
-  padding: 0 20rpx;
+  background: transparent;
   font-size: 26rpx;
   color: #16211b;
+}
+
+.vm-clear-btn {
+  font-size: 26rpx;
+  color: #8a938d;
+  padding: 8rpx 12rpx;
 }
 
 .vm-search-btn {
@@ -699,6 +872,7 @@ function handleMaskTap() {
 }
 
 .vm-empty-text {
+  display: block;
   font-size: 24rpx;
   color: #8a938d;
 }
