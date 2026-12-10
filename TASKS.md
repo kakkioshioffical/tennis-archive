@@ -1,80 +1,98 @@
-# 网球档案小程序 v1.0.4.1 架构设计与任务拆解
+# 网球档案小程序 v1.0.4.2 架构设计与任务拆解
 
-> 需求目标：新建 `1.0.4.1` 版本，修复「选用此拍」页面与详情弹窗在微信小程序/移动端无法滚动的 Bug，并将「记录」页面顶部内容下移避开微信小程序右上角胶囊控件遮挡，完成后推送至 Git 仓库（含 `v1.0.4.1` 标签）。
+> 需求目标：新建 `1.0.4.2` 版本，为「首页」和「我的」页面的头图、标语及 Banner 生成多张高质量替换图与精选标语池，并通过去重轮换机制保证**每次访问展示的图片与标语均与上次不同**，完成后推送至 Git 仓库（含 `v1.0.4.2` 标签）。
 
 ---
 
-## 一、问题根因与修复方案
+## 一、架构设计
 
-### 1.1 Bug 1：「选用此拍」页面（`src/pages/equipment/picker.vue`）无法滚动
-- **根因**：
-  1. 页面主列表 `<scroll-view scroll-y class="pk-list">` 位于 `height: 100vh` 的 Flex 纵向容器 `.pk-page` 内，但 `.pk-page` 缺少 `overflow: hidden`，`.pk-list` 仅设 `flex: 1` 而未设 `height: 0; min-height: 0;`，在微信小程序 WebView 中 `scroll-view[scroll-y]` 会被子内容撑开而失去纵向滚动能力。
-  2. 点击「选用此拍」弹出的详情确认弹窗 `.ta-sheet` 仅设 `max-height: 88vh` 而无确定高度，且内部 `<scroll-view scroll-y class="ta-sheet-body">` 同样缺少 `height: 0; min-height: 0;`，导致弹窗内完整参数与个人配置表单无法纵向滚动。
-- **修复方案**：
-  - `.pk-page` 增加 `overflow: hidden; box-sizing: border-box;`；`.pk-search-wrap` 增加 `flex-shrink: 0;`；`.pk-list` 增加 `height: 0; min-height: 0; overflow: hidden;` 并添加 `enable-flex` 兼容；
-  - `.ta-sheet` 改为确定高度 `height: 86vh; max-height: 86vh;`，`.ta-sheet-head` 与 `.ta-sheet-foot` 增加 `flex-shrink: 0;`，`.ta-sheet-body` 增加 `flex: 1; height: 0; min-height: 0; overflow: hidden;`；
-  - `.ta-mask` 统一提升 `z-index: 2000`，并在弹窗头部增加右上角关闭按钮 `✕` 提升交互体验。
+### 1.1 视觉资源池与主包体积控制
+- 当前微信小程序主包总大小约 `0.81 MB`（距离 2MB 上限还有约 `1.19 MB` 余量）。
+- 为 3 类图片位各新增 **3 张 AI 生成的高质感网球摄影替换图**（与原图组成每组 **4 张** 的视觉图库，共 9 张新图），并通过 JPEG 压缩优化单张控制在 `40–60 KB`，预计新增总体积 ~`450 KB`，构建后主包约 `1.25 MB`（稳居 2MB 安全线内）：
+  1. **首页头图池（4 张）**：
+     - `/static/images/hero-court.jpg`（原有）
+     - `/static/images/hero-court-2.jpg`（蓝天阳光硬地网球场）
+     - `/static/images/hero-court-3.jpg`（日落金色红土网球场）
+     - `/static/images/hero-court-4.jpg`（清晨绿茵草地网球场）
+  2. **我的页面头图池（4 张）**：
+     - `/static/images/profile-bench.jpg`（原有）
+     - `/static/images/profile-bench-2.jpg`（场边球拍与网球静物特写）
+     - `/static/images/profile-bench-3.jpg`（晨光球网与球包氛围）
+     - `/static/images/profile-bench-4.jpg`（夜场灯光网球场氛围）
+  3. **Banner 背景图池（4 张，供「我的」激励 Banner 与「首页」底部语录卡使用）**：
+     - `/static/images/quote-banner.jpg`（原有）
+     - `/static/images/quote-banner-2.jpg`（网球与球场白线极简特写）
+     - `/static/images/quote-banner-3.jpg`（阳光挥拍剪影光影）
+     - `/static/images/quote-banner-4.jpg`（网球场绿茵俯拍几何线条）
 
-### 1.2 Bug 2：「记录」页面（`src/pages/record/index.vue`）顶部被小程序胶囊控件遮挡
-- **根因**：
-  - `pages/record/index` 使用自定义导航栏（`"navigationStyle": "custom"`），但页面顶部仅设置了 `paddingTop: (statusBarPx + 10) + 'px'`，未避让微信小程序右上角胶囊按钮（`MenuButton`，通常位于 `statusBarHeight + 4px ~ +36px`，底部约在 `statusBarHeight + 40px` 附近），导致顶部日期卡片与「沿用上场」按钮被胶囊遮挡。
-- **修复方案**：
-  - 新增 `calcSafeTopPaddingPx()`：
-    - 在支持 `uni.getMenuButtonBoundingClientRect()` 的微信小程序环境，动态计算 `Math.max(statusBarPx + 48, menuBtn.bottom + 12)`，精确落在胶囊按钮下方并保留 12px 呼吸间距；
-    - 在无胶囊按钮的 H5 环境，使用 `statusBarPx + 24`（适当下移，视觉更舒适）；
-  - 模板根节点改为 `:style="{ paddingTop: safeTopPx + 'px' }"`。
+### 1.2 「保证每次访问都不一样」去重轮换引擎（新增 `src/utils/visualRotation.js`）
+- 纯 `Math.random()` 存在连续两次随机到同一张图/同一句标语的概率（4 选 1 重复率高达 25%）。
+- 解决方案：基于 `uni.getStorageSync('TENNIS_VISUAL_ROTATION_STATE')` 记录每个槽位上次展示的索引 `lastIndex`，每次调用 `pickNextVariant(slotKey, pool)` 时从**排除 `lastIndex` 后的候选集合**中随机抽取并立即持久化新索引：
+  - 保证同一槽位连续两次访问（包括页面 `onShow` 切换回来、刷新或重新打开小程序）**100% 不重复**；
+  - 首页顶部头图与底部语录卡背景也通过不同槽位独立轮换，确保同屏画面富有层次不单调。
 
 ### 1.3 版本号同步
-- `package.json`：`version: "1.0.4-1"`
-- `src/manifest.json`：`versionName: "1.0.4.1"`、`versionCode: "1041"`
-- `src/utils/store.js`：`APP_VERSION = '1.0.4.1'`
+- `package.json`：`version: "1.0.4-2"`
+- `src/manifest.json`：`versionName: "1.0.4.2"`、`versionCode: "1042"`
+- `src/utils/store.js`：`APP_VERSION = '1.0.4.2'`
 
 ---
 
 ## 二、任务拆解与验收标准
 
-### Task 1：升级版本号至 v1.0.4.1
+### Task 1：升级版本号至 v1.0.4.2 并生成压缩 9 张网球视觉替换图
 - **涉及文件**：
-  - `package.json`
-  - `src/manifest.json`
-  - `src/utils/store.js`
+  - `package.json`、`src/manifest.json`、`src/utils/store.js`
+  - `src/static/images/hero-court-{2,3,4}.jpg`
+  - `src/static/images/profile-bench-{2,3,4}.jpg`
+  - `src/static/images/quote-banner-{2,3,4}.jpg`
 - **验收标准**：
-  - `package.json` 为 `"1.0.4-1"`，`src/manifest.json` 为 `"1.0.4.1"` / `"1041"`，`src/utils/store.js` 的 `APP_VERSION` 为 `'1.0.4.1'`。
+  - 版本号全部更新为 `1.0.4.2` / `1042` / `1.0.4-2`；
+  - 9 张新图风格统一、无文字水印、清晰美观，且压缩后总增量控制在 ~500KB 以内。
 - **状态**：`[x] 已完成`
 
-### Task 2：修复「选择球拍」页面列表与「选用此拍」详情弹窗滚动 Bug
+### Task 2：创建防重复视觉与标语轮换引擎 `src/utils/visualRotation.js`
 - **涉及文件**：
-  - `src/pages/equipment/picker.vue`
+  - `src/utils/visualRotation.js`（新建）
+- **导出符号与函数签名**：
+  - `export const HOME_HERO_IMAGES`: `string[]`（4 张）
+  - `export const HOME_SLOGANS`: `Array<{ line1: string, line2: string }>`（6 组）
+  - `export const HOME_QUOTE_BANNERS`: `Array<{ image: string, title: string, subtitle: string }>`（结合 4 张 Banner 图 + 6 组语录）
+  - `export const PROFILE_HERO_IMAGES`: `string[]`（4 张）
+  - `export const PROFILE_MOTTO_BANNERS`: `Array<{ image: string, line1: string, line2: string, en1: string, en2: string }>`（结合 4 张 Banner 图 + 6 组中英文标语）
+  - `export function pickNextVariant(slotKey, pool): any`（读取并更新本地存储，严格排除 `lastIndex`）
+  - `export function getHomeVisuals(): { heroImage, slogan, quoteBg, quote }`
+  - `export function getProfileVisuals(): { heroImage, bannerImage, motto }`
+- **验收标准**：
+  - 连续调用 20 次 `getHomeVisuals()` 和 `getProfileVisuals()`，相邻两次的 `heroImage`、`slogan`、`bannerImage`、`motto` 零重复。
+- **状态**：`[x] 已完成`
+
+### Task 3：接入「首页」动态头图、标语与底部 Banner
+- **涉及文件**：
+  - `src/pages/index/index.vue`
 - **核心改动**：
-  - `.pk-page` 约束 `height: 100vh; overflow: hidden;`；`.pk-search-wrap` 增加 `flex-shrink: 0;`；`.pk-list` 增加 `flex: 1; height: 0; min-height: 0; overflow: hidden;`；
-  - `.ta-sheet` 改为明确高度 `height: 86vh; max-height: 86vh;`，`.ta-sheet-head` 与 `.ta-sheet-foot` 增加 `flex-shrink: 0;`，`.ta-sheet-body` 增加 `flex: 1; height: 0; min-height: 0; overflow: hidden;`；
-  - `.ta-mask` 设为 `z-index: 2000`，弹窗头部右侧增加关闭按钮 `✕`。
+  - 导入 `getHomeVisuals` from `'../../utils/visualRotation.js'`；
+  - 新增响应式状态 `homeVisuals = ref(getHomeVisuals())`，并在 `onShow()` 中刷新 `homeVisuals.value = getHomeVisuals()`；
+  - 将顶部头图 `:src="homeVisuals.heroImage"`、顶部双行标语 `homeVisuals.slogan.line1 / line2`、底部语录卡背景 `:src="homeVisuals.quoteBg"` 及语录文案动态绑定。
 - **验收标准**：
-  - 「选择球拍」页列表可顺畅上下滚动并触发 `@scrolltolower` 加载更多；
-  - 点击任意球拍弹出「选用此拍」详情弹窗后，弹窗中间参数与个人配置区域可顺畅上下滚动，底部「确认添加到我的球拍」按钮始终固定可见不被挤出视口。
+  - 每次进入或切换回首页，头图、标语与底部 Banner 自动替换为与上次不同的组合，图片无破图、无布局抖动。
 - **状态**：`[x] 已完成`
 
-### Task 3：调整「记录」页面顶部安全间距，避开小程序胶囊控件
+### Task 4：接入「我的」页面动态头图与激励 Banner
 - **涉及文件**：
-  - `src/pages/record/index.vue`
-- **新增/更新函数签名**：
-  - `function calcSafeTopPaddingPx(): number`
-  - `const safeTopPx = calcSafeTopPaddingPx()`
+  - `src/pages/profile/index.vue`
+- **核心改动**：
+  - 导入 `getProfileVisuals` from `'../../utils/visualRotation.js'`；
+  - 新增响应式状态 `profileVisuals = ref(getProfileVisuals())`，并在 `onShow()` 中刷新 `profileVisuals.value = getProfileVisuals()`；
+  - 将顶部头图 `:src="profileVisuals.heroImage"`、中间激励 Banner 背景 `:src="profileVisuals.bannerImage"` 与标语 `profileVisuals.motto.line1 / line2 / en1 / en2` 动态绑定。
 - **验收标准**：
-  - 微信小程序下 `safeTopPx >= menuButton.bottom + 12`（默认兜底 `statusBarPx + 52`），顶部日期卡片与「沿用上场」按钮完全位于胶囊控件下方，无任何遮挡；
-  - H5 下 `safeTopPx = statusBarPx + 24`，顶部留白舒适自然。
+  - 每次进入或切换回「我的」页面，头图、Banner 图与中英文标语自动替换为与上次不同的组合。
 - **状态**：`[x] 已完成`
 
-### Task 4：构建校验、浏览器滚动与布局 QA 验收
+### Task 5：单元测试、微信小程序构建与主包体积校验、浏览器端到端 QA 与 Git 推送
 - **验证项**：
-  1. `npm run build:mp-weixin` + WXML / JSON / WXSS 静态校验；
-  2. 浏览器端到端 QA（移动端视口 `375x812`）：
-     - 验证 `#/pages/equipment/picker` 列表 `scrollHeight > clientHeight` 且可实际滚动（`scrollTop` 变化），点击球拍后详情弹窗 `.ta-sheet-body` 也可实际滚动且底部确认按钮固定可见；
-     - 验证 `#/pages/record/index` 顶部 `paddingTop` 已下移且顶部卡片/「沿用上场」按钮布局完整无遮挡、0 JS 报错。
-- **状态**：`[x] 已完成`
-
-### Task 5：Git 提交、打标签 `v1.0.4.1` 并推送至远程仓库
-- **执行内容**：
-  - 更新 `TASKS.md` 任务状态；
-  - 提交代码、打标签 `v1.0.4.1` 并推送至 `origin main --tags`，同步更新发布包与关联目录。
+  1. Node 单元测试：连续 20 次调用 `getHomeVisuals()` / `getProfileVisuals()`，断言相邻两次零重复且所有图片文件均存在于 `src/static/images/`；
+  2. `npm run build:mp-weixin` + 静态校验 + 确认主包总体积 < `1.8 MB`；
+  3. 浏览器端到端 QA：连续两次访问 `#/` 与 `#/pages/profile/index`，核对每次访问的头图/标语/Banner 图片 src 与文案确实发生变化，且所有图片正常加载无破图、0 JS 报错；
+  4. 更新 `TASKS.md`、提交代码、打标签 `v1.0.4.2` 并推送至 `origin main --tags`。
 - **状态**：`[x] 已完成`

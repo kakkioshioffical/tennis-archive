@@ -2,7 +2,7 @@
   <view class="prof-page">
     <!-- Top Courtside Bench Hero -->
     <view class="pf-hero" :style="{ paddingTop: (statusBarPx + 52) + 'px' }">
-      <image class="pf-hero-bg" src="/static/images/profile-bench.jpg" mode="aspectFill" />
+      <image class="pf-hero-bg" :src="profileVisuals.heroImage" mode="aspectFill" />
       <view class="pf-hero-mask"></view>
 
       <view class="pf-user-row">
@@ -96,17 +96,17 @@
 
       <!-- Inspirational Editorial Banner -->
       <view class="motto-banner">
-        <image class="mb-bg" src="/static/images/quote-banner.jpg" mode="aspectFill" />
+        <image class="mb-bg" :src="profileVisuals.bannerImage" mode="aspectFill" />
         <view class="mb-mask"></view>
         <view class="mb-content">
           <view class="mb-quote">
-            <text class="mb-q1">“ 每一次挥拍，</text>
-            <text class="mb-q2">都是向更好的自己靠近。”</text>
+            <text class="mb-q1">{{ profileVisuals.motto.line1 }}</text>
+            <text class="mb-q2">{{ profileVisuals.motto.line2 }}</text>
             <view class="mb-lime-stroke"></view>
           </view>
           <view class="mb-en">
-            <text>TENNIS</text>
-            <text>A BETTER ME</text>
+            <text>{{ profileVisuals.motto.en1 }}</text>
+            <text>{{ profileVisuals.motto.en2 }}</text>
           </view>
         </view>
       </view>
@@ -312,6 +312,7 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import {
   store,
   TENNIS_PERSONALITIES,
@@ -324,6 +325,7 @@ import {
 } from '../../utils/store'
 import { authState, GUEST_UID, logoutWeChat, requireAuth } from '../../utils/auth'
 import { PROFILE_TILE_ICONS, UI_ICONS } from '../../utils/icons'
+import { getProfileVisuals } from '../../utils/visualRotation.js'
 import WeChatLoginSheet from '../../components/WeChatLoginSheet.vue'
 
 const sys = uni.getSystemInfoSync ? uni.getSystemInfoSync() : { statusBarHeight: 20 }
@@ -334,6 +336,17 @@ const showPersonaSheet = ref(false)
 const showCardModal = ref(false)
 const showSettingsSheet = ref(false)
 const showLoginSheet = ref(false)
+
+const profileVisuals = ref(getProfileVisuals())
+let hasProfileShownOnce = false
+
+onShow(() => {
+  if (!hasProfileShownOnce) {
+    hasProfileShownOnce = true
+    return
+  }
+  profileVisuals.value = getProfileVisuals()
+})
 
 const displayAvatar = computed(() => {
   return store.profile.avatarUrl || authState.user?.avatarUrl || '/static/images/avatar-ball.jpg'

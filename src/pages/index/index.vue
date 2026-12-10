@@ -2,15 +2,15 @@
   <view class="home-page">
     <!-- Full-Bleed Hero Banner -->
     <view class="hero-wrap" :style="{ paddingTop: statusBarPx + 'px' }">
-      <image class="hero-bg" src="/static/images/hero-court.jpg" mode="aspectFill" />
+      <image class="hero-bg" :src="homeVisuals.heroImage" mode="aspectFill" />
       <view class="hero-overlay"></view>
 
       <view class="hero-content">
         <view class="hero-top-row">
           <image class="hero-wordmark" :src="WORDMARK_PLAY_TENNIS" mode="aspectFit" />
           <view class="hero-right-col">
-            <text class="hero-slogan">每一次上场</text>
-            <text class="hero-slogan">都是更好的自己</text>
+            <text class="hero-slogan">{{ homeVisuals.slogan.line1 }}</text>
+            <text class="hero-slogan">{{ homeVisuals.slogan.line2 }}</text>
             <view id="btn-open-calendar" class="calendar-pill" @tap="onOpenCalendar">
               <image :src="UI_ICONS.calendarWhite" class="pill-cal-ico" mode="aspectFit" />
               <text>打球日历</text>
@@ -205,13 +205,13 @@
 
       <!-- Bottom Tennis Quote Card -->
       <view class="quote-card">
-        <image class="quote-bg" src="/static/images/hero-court.jpg" mode="aspectFill" />
+        <image class="quote-bg" :src="homeVisuals.quoteBg" mode="aspectFill" />
         <view class="quote-mask"></view>
         <view class="quote-inner">
           <text class="quote-mark">“</text>
           <view class="quote-texts">
-            <text class="quote-line1">网球不只是运动</text>
-            <text class="quote-line2">更是每一次挥拍与自己的对话</text>
+            <text class="quote-line1">{{ homeVisuals.quote.text }}</text>
+            <text class="quote-line2">{{ homeVisuals.quote.author }}</text>
           </view>
         </view>
       </view>
@@ -238,6 +238,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import {
   store,
   getDaysSinceStart,
@@ -249,12 +250,23 @@ import {
 } from '../../utils/store'
 import { authState, requireAuth } from '../../utils/auth'
 import { WORDMARK_PLAY_TENNIS, UI_ICONS } from '../../utils/icons'
+import { getHomeVisuals } from '../../utils/visualRotation.js'
 import CalendarSheet from '../../components/CalendarSheet.vue'
 import SessionDetailSheet from '../../components/SessionDetailSheet.vue'
 
 const showCalendar = ref(false)
 const activeSession = ref(null)
 const hasCloudZip = ref(false)
+const homeVisuals = ref(getHomeVisuals())
+let hasShownOnce = false
+
+onShow(() => {
+  if (!hasShownOnce) {
+    hasShownOnce = true
+    return
+  }
+  homeVisuals.value = getHomeVisuals()
+})
 
 onMounted(() => {
   // #ifdef H5

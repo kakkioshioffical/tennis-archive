@@ -2,7 +2,7 @@ import { reactive } from 'vue'
 import { authState, GUEST_UID } from './auth'
 import { getRacketByCatalogId } from '../data/racketsCatalog.js'
 
-export const APP_VERSION = '1.0.4.1'
+export const APP_VERSION = '1.0.4.2'
 export const LEGACY_STORAGE_KEY = 'TENNIS_ARCHIVE_STORE_V1'
 
 export function getStorageKeyForUser(uid = authState.currentUid) {
