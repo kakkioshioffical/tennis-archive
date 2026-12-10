@@ -221,7 +221,7 @@ let searchDebounceTimer = null
 
 const radiusOptions = RADIUS_OPTIONS
 
-const quickKeywords = ['附近全部', '贵阳', '奥体', '室内', '杭州', '北京', '上海', '深圳']
+const quickKeywords = ['附近全部', '观山湖区', '南明区', '云岩区', '花溪区', '乌当区']
 
 const providerBadgeText = computed(() => {
   if (dataProvider.value === 'amap') return '高德实时'

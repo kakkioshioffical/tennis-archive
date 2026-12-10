@@ -947,7 +947,15 @@ export async function queryVenuesByLocation({
       effectiveKw = stripped
     }
   } else {
-    city = resolveNearestCity(queryLat, queryLng)
+    const gyDistricts = ['观山湖', '南明', '云岩', '花溪', '乌当']
+    const isGyDistrict = gyDistricts.some((d) => rawKw.includes(d))
+    if (isGyDistrict) {
+      queryLat = 26.5982
+      queryLng = 106.7135
+      city = '贵阳'
+    } else {
+      city = resolveNearestCity(queryLat, queryLng)
+    }
     effectiveKw = rawKw
   }
 
