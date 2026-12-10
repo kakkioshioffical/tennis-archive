@@ -1,111 +1,105 @@
-# 网球档案小程序 v1.0.4 架构设计与任务拆解
+# 网球档案小程序 v1.0.4（接入 10 大品牌 334 款球拍完整数据集）架构设计与任务拆解
 
-> 需求目标：新建 `1.0.4` 版本，引入来自 `racquetfinder.com` 的真实球拍数据与高清球拍图片作为「我的球拍」数据源，并新增「添加球拍选择页面」完整展示每支球拍的实物图片与全套专业参数，完成后推送至 Git 仓库（含 `v1.0.4` 标签）。
+> 需求目标：将球拍库数据源全面替换为上传的 `网球拍参数与实物图_10大品牌.xlsx`（10 大品牌共 **334 款** 官方/实测参数球拍与高清实物图），在「我的球拍」与「选择球拍」页完整展示图片与全部专业数据，完成后推送至 Git 仓库。
 
 ---
 
-## 一、架构设计
+## 一、架构设计与关键决策
 
-### 1.1 数据与图片本地化策略
-- 数据来源：从用户提供的 `racquetfinder.com` 页面抓取的 **42 款当前在售主流网球拍**，覆盖 10 大品牌（Wilson、Babolat、Head、Yonex、Tecnifibre、Dunlop、Prince、Solinco、Volkl、ProKennex）。
-- 图片策略：将 42 款球拍的高清产品图（`https://img.tennis-warehouse.com/watermark/rs.php?path=<CODE>-1.jpg&nw=240`）批量下载到本地静态目录 `src/static/rackets/<code_lower>.jpg`，随小程序打包分发：
-  - 规避微信小程序外部 `http://` 限制与海外图床加载失败/超时问题；
-  - 42 张 240px 压缩 JPEG 总体积控制在 ~450KB 以内，满足微信小程序主包体积约束。
+### 1.1 数据规模与微信小程序 2MB 主包体积控制
+- Excel `全部球拍` 工作表共包含 **334 款** 球拍，覆盖 10 大品牌：
+  - Head (63)、Wilson (58)、Babolat (35)、Prince (35)、Yonex (33)、Dunlop (28)、Volkl (24)、Tecnifibre (22)、Solinco (21)、ProKennex (15)。
+- **图片加载策略（解决 2MB 主包限制）**：
+  - 334 张本地图片约 4MB，会超出微信小程序主包 2MB 上限；
+  - Excel 每条记录均自带官方 HTTPS 高清主图（`https://img.tennis-warehouse.com/watermark/rs.php?path=<CODE>-1.jpg&nw=...`），小程序 `<image>` 组件可直接加载 HTTPS 外链且无需配置 `downloadFile` 域名；
+  - 列表页使用轻量 300px 缩略图（`&nw=300`），详情弹窗使用 600px 高清图（`&nw=600`），同时保留 SVG 拍图作为 `@error` 加载失败兜底；
+  - 清理此前 42 张本地占位图（`src/static/rackets/`），确保小程序主包体积远低于 2MB。
 
-### 1.2 数据模型扩展
-- 球拍对象新增专业参数字段（向后兼容旧版 `store.rackets` 数据）：
-  - `catalogId`: 目录唯一标识（如 `wb9816`）
-  - `brand`: 品牌（如 `Wilson`）
-  - `image`: 本地静态图片路径（如 `/static/rackets/wb9816.jpg`）
-  - `headSize`: 拍面（如 `98 sq. in. / 632 sq. cm.`）
-  - `length`: 长度（如 `27.00 inches / 68.58 cm`）
-  - `weight`: 穿线重量（如 `11.40 oz / 323 g`）
-  - `balance`: 平衡点（如 `4pts HL`）
-  - `swingweight`: 挥重（如 `324`）
-  - `stiffness`: 硬度 RA（如 `62`）
-  - `beamWidth`: 拍框厚度（如 `21.0mm (Tip/Shaft: 21.0mm / 21.0mm)`）
-  - `stringPattern`: 线床（如 `16 Mains/19 Crosses`）
-  - `powerLevel`: 力量等级（如 `Low-Medium`）
-  - `composition`: 拍框材质（如 `Basalt/Braided Graphite`）
+### 1.2 完整字段映射（Excel → `RACKET_CATALOG`）
+每条球拍对象保留原有兼容字段并补全 Excel 新增字段：
+- `id`: 由图片代码小写生成（唯一，如 `wb9816` / `brnp15`）
+- `brand`: 品牌（`Wilson` 等 10 大品牌）
+- `model`: 纯型号名（如 `Blade 98 16x19 v9`）
+- `year`: 年份（如 `2024` / `2026`）
+- `name`: 展示全称（如 `Wilson Blade 98 16x19 v9 (2024)`）
+- `image`: 列表高清图 HTTPS URL（`&nw=300`）
+- `imageHd`: 详情高清图 HTTPS URL（`&nw=600`）
+- `headSize`: 拍面（如 `98 sq.in / 632 cm²`）
+- `length`: 长度（如 `27 in / 68.58 cm`）
+- `weight`: 穿线重量（如 `323g / 11.4 oz`）
+- `balance`: 平衡点（如 `4 HL / 33.02 cm`）
+- `swingweight`: 挥重 RDC（如 `324`）
+- `stiffness`: 硬度 RA（如 `62`）
+- `beamWidth`: 拍框宽度与拍头/拍喉（如 `21mm (21 / 21)`）
+- `stringPattern`: 线床（如 `16x19`）
+- `recommendedTension`: 推荐磅数（如 `50-60 lbs`）
+- `composition`: 材质（如 `Basalt/Braided Graphite`）
+- `powerLevel`: 力量级别（如 `Low-Medium`）
+- `weightLevel`: 重量级别（`轻量` / `中等` / `偏重` / `重`）
+- `headSizeLevel`: 拍面级别（`小拍面` / `常规` / `大拍面`）
+- `priceUsd`: 参考价 USD（如 `269`）
+- `theme`: 兜底配色主题
 
-### 1.3 页面与交互设计
-1. **球拍目录数据层（新增 `src/data/racketsCatalog.js`）**：集中管理 42 款真实球拍数据、品牌列表、检索过滤函数及图片解析兜底函数 `getRacketImage(racket)`。
-2. **添加球拍选择页（新增 `src/pages/equipment/picker.vue`，注册至 `src/pages.json`）**：
-   - 游客权限守卫（`requireAuth()`）；
-   - 关键词实时搜索 + 品牌筛选胶囊 + 数量统计；
-   - 卡片清晰展示完整高清球拍图 + 品牌/型号 + 全套专业参数（拍面、长度、穿线重、平衡点、挥重、硬度 RA、线床、拍框厚度、力量等级、材质）；
-   - 点击球拍弹出详情确认弹窗（展示大图与完整参数，可顺手填写当前球线/磅数/购入价），点击「添加到我的球拍」写入 `store.rackets` 并返回装备页；同时保留「自定义手动录入」入口。
-3. **我的装备页 & 记录页升级**：
-   - `src/pages/equipment/index.vue`：「＋ 添加新球拍」跳转至 `/pages/equipment/picker`；我的球拍卡片使用真实球拍图并展示关键专业参数（拍面、重量、线床、平衡点、挥重、硬度 RA、材质等）。
-   - `src/pages/record/index.vue`：本场球拍横向选择列表同步渲染真实球拍图（`getRacketImage(rk)`）。
+### 1.3 性能与交互优化
+- **分页懒加载**：`picker.vue` 面对 334 款球拍采用分批渲染（默认展示前 30 款，滚动到底部 `@scrolltolower` 或点击「加载更多」每次追加 30 款），保持小程序与 H5 丝滑滚动。
+- **筛选增强**：支持「品牌胶囊 + 关键词实时搜索 + 重量级别筛选（全部/轻量/中等/偏重/重）」，可快速定位目标球拍。
 
 ---
 
 ## 二、任务拆解与验收标准
 
-### Task 1：版本号升级至 v1.0.4 与下载 42 张球拍本地高清图
+### Task 1：从 Excel 生成 334 款完整球拍数据模块并清理旧本地大图
 - **涉及文件**：
-  - `package.json`（`version: "1.0.4"`）
-  - `src/manifest.json`（`versionName: "1.0.4"`，`versionCode: "104"`）
-  - `src/utils/store.js`（`APP_VERSION = '1.0.4'`）
-  - `src/static/rackets/*.jpg`（42 张高清产品图）
-- **验收标准**：
-  - 3 处版本号一致更新为 `1.0.4` / `104`；
-  - `src/static/rackets/` 下 42 张球拍图片全部下载成功且为有效非空 JPEG 文件，总体积合理。
-- **状态**：`[x] 已完成`
-
-### Task 2：创建球拍目录数据模块并升级 store 默认球拍数据
-- **涉及文件**：
-  - `src/data/racketsCatalog.js`（新建）
-  - `src/utils/store.js`
-- **新增导出符号与函数签名（`src/data/racketsCatalog.js`）**：
-  - `export const RACKET_BRANDS`: `string[]`
-  - `export const RACKET_CATALOG`: `Array<RacketCatalogItem>`（42 款完整数据）
-  - `export function searchRacketCatalog({ brand = '全部', keyword = '' } = {}): Array<RacketCatalogItem>`
+  - `src/data/racketsData.json`（由 Excel 精准解析生成，334 条完整数据，避免手工转抄误差）
+  - `src/data/racketsCatalog.js`（重构为导入 `racketsData.json` 并提供查询与图片辅助函数）
+  - 删除 `src/static/rackets/*.jpg`（释放主包 524KB 空间）
+- **导出符号与函数签名（`src/data/racketsCatalog.js`）**：
+  - `export const RACKET_BRANDS`: `string[]`（`全部` + 10 大品牌）
+  - `export const WEIGHT_LEVELS`: `string[]`（`['全部', '轻量', '中等', '偏重', '重']`）
+  - `export const RACKET_CATALOG`: `Array<RacketCatalogItem>`（共 334 条）
   - `export function getRacketByCatalogId(catalogId): RacketCatalogItem | null`
-  - `export function getRacketImage(racket): string`（优先返回 `racket.image`，其次按 `catalogId` 查找，最后回退 `getRacketSvg(racket.theme)`）
-- **store.js 更新**：
-  - `INITIAL_RACKETS` 更新为来自 `RACKET_CATALOG` 的真实球拍（含完整图片与专业参数，同时保留默认 ID 以兼容历史示例场次关联）。
+  - `export function searchRacketCatalog({ brand = '全部', weightLevel = '全部', keyword = '' } = {}): Array<RacketCatalogItem>`
+  - `export function getRacketImage(racket, hd = false): string`
 - **验收标准**：
-  - `RACKET_CATALOG.length === 42`，每条记录的 `image` 文件均存在于 `src/static/rackets/`；
-  - `searchRacketCatalog` 按品牌和关键词过滤准确；`getRacketImage` 兼容新旧球拍对象。
+  - `RACKET_CATALOG.length === 334`，10 大品牌数量与 Excel 完全一致；
+  - 所有 334 条均含有效 `https://` 图片地址与核心参数，无 `undefined` / `NaN` / 浮点尾数脏数据（如 `9.800000000000001` 自动格式化为 `9.8`）。
 - **状态**：`[x] 已完成`
 
-### Task 3：新建「添加球拍选择页面」并注册路由
+### Task 2：升级「选择球拍」页面支持 334 款分页展示与完整新增参数
 - **涉及文件**：
-  - `src/pages/equipment/picker.vue`（新建）
-  - `src/pages.json`（注册 `pages/equipment/picker`）
-- **核心功能**：
-  - 顶部搜索框（支持按型号/品牌/线床/材质实时过滤，带清空按钮）+ 品牌横向滚动筛选胶囊；
-  - 球拍卡片列表展示完整球拍图片（`mode="aspectFit"`）与全部核心数据（拍面、长度、穿线重、平衡点、挥重、硬度 RA、线床、拍框厚度、力量等级、材质）；
-  - 点击球拍卡片弹出确认与个人配置弹窗（展示完整大图 + 全套参数表 + 可选填球线型号、磅数、穿线日期、购入价格），确认后调用 `saveRacket(...)` 写入「我的球拍」并提示成功；
-  - 遵守 WXML 约束（无属性嵌套双引号、无 `*` 选择器），并执行 `requireAuth()` 游客守卫。
-- **验收标准**：
-  - 页面可从「我的装备」正常进入，42 支球拍图片与参数清晰展示无变形裁切；
-  - 按品牌（如 Wilson / Yonex / Head）和关键词（如 `Blade` / `18x20` / `EZONE`）筛选准确；
-  - 选择球拍确认添加后，数据完整写入 `store.rackets` 并在「我的装备」页立即可见。
-- **状态**：`[x] 已完成`
-
-### Task 4：升级「我的装备」页与「记录一场」页展示真实球拍图与完整参数
-- **涉及文件**：
-  - `src/pages/equipment/index.vue`
-  - `src/pages/record/index.vue`
+  - `src/pages/equipment/picker.vue`
 - **核心改动**：
-  - `src/pages/equipment/index.vue`：
-    - 球拍卡片改用 `getRacketImage(rk)` 渲染真实球拍图，并展示品牌、拍面、重量、线床、平衡点、挥重、硬度 RA、拍框厚度、材质等完整参数；
-    - 底部「＋ 添加新球拍」按钮跳转至 `/pages/equipment/picker`，同时保留「手动自定义添加」入口与点击卡片编辑已有球拍能力。
-  - `src/pages/record/index.vue`：
-    - 本场球拍卡片改用 `getRacketImage(rk)` 展示真实球拍图片。
+  - 引入 `WEIGHT_LEVELS` 与更新后的 `searchRacketCatalog`、`getRacketImage`；
+  - 增加重量级别快捷筛选行（`全部 / 轻量 / 中等 / 偏重 / 重`）；
+  - 分页渲染（`pageSize = 30`，`@scrolltolower="loadMore"` + 底部「加载更多 / 已显示全部」提示）；
+  - 列表卡片与详情确认弹窗完整展示 Excel 全部字段（含新增的年份、推荐磅数、重量级别、拍面级别、参考价 USD、平衡点 cm），详情弹窗加载高清 `imageHd`，并为图片绑定 `@error` 回退 SVG 兜底；
+  - 添加球拍时将完整字段（含 `year / recommendedTension / weightLevel / headSizeLevel / priceUsd / imageHd`）写入 `store.rackets`。
 - **验收标准**：
-  - 「我的装备」页与「记录一场」页均正常渲染真实球拍图片，旧球拍数据不报错不丢图；
-  - 编辑已有球拍可正常保存个人穿线信息，不丢失原有专业参数字段。
+  - 打开选择页默认提示 `共找到 334 款球拍`，滚动到底部自动加载更多无卡顿；
+  - 品牌、重量级别、关键词组合筛选准确；
+  - 详情弹窗展示完整参数与高清图，确认添加后正确写入「我的球拍」。
 - **状态**：`[x] 已完成`
 
-### Task 5：构建校验、端到端 QA 验收与 Git 推送发布
+### Task 3：同步更新 `store.js` 与 `equipment/index.vue` 展示新增参数与图片兜底
+- **涉及文件**：
+  - `src/utils/store.js`
+  - `src/pages/equipment/index.vue`
+- **核心改动**：
+  - `store.js`：`buildDefaultRacket` 同步映射新字段（`year / imageHd / recommendedTension / weightLevel / headSizeLevel / priceUsd`），并验证默认示例球拍 ID 在 334 款新目录中命中；
+  - `equipment/index.vue`：我的球拍卡片补充展示推荐磅数、重量级别/拍面级别等字段，编辑保存时完整保留所有新字段。
+- **验收标准**：
+  - 「我的装备」页正常展示新数据集球拍图片与完整参数，编辑已有球拍不丢失字段。
+- **状态**：`[x] 已完成`
+
+### Task 4：单元测试、微信小程序构建与主包体积检查、浏览器端到端 QA
 - **验证项**：
-  1. 校验 42 张球拍图片完整性与包体积；
-  2. Node 单元测试验证 `racketsCatalog.js` 检索与图片映射逻辑；
-  3. `npm run build:mp-weixin` + WXML/JSON/WXSS 静态校验；
-  4. 浏览器端到端 QA：验证「我的装备」真实图片展示 → 点击「＋ 添加新球拍」进入选择页 → 品牌/关键词筛选 → 查看完整图片与参数 → 添加球拍到我的装备 → 返回装备页与记录页均正常展示新球拍真实图片与数据（以及游客守卫不回归）；
-  5. 提交代码、打标签 `v1.0.4` 并推送至 `origin main --tags`，同步更新发布包与关联仓库目录。
+  1. Node 单元测试验证 334 条数据完整性、10 品牌数量分布、组合筛选与浮点格式清洗；
+  2. `npm run build:mp-weixin` + 静态校验 + 确认 `dist/build/mp-weixin` 总体积远小于 2MB；
+  3. 浏览器端到端 QA：验证 334 款球拍展示、品牌/重量级别/关键词筛选、滚动加载更多、详情高清图与完整参数展示、添加到我的装备并在装备页与记录页正常展示。
+- **状态**：`[x] 已完成`
+
+### Task 5：Git 提交、更新 `v1.0.4` 标签并推送至远程仓库
+- **执行内容**：
+  - 更新 `TASKS.md` 任务状态；
+  - 提交代码、更新 `v1.0.4` 标签并推送至 `origin main`，同步更新发布包与关联仓库目录。
 - **状态**：`[x] 已完成`

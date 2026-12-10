@@ -34,6 +34,9 @@
             <text v-if="rk.stiffness" class="spec-item">硬度RA {{ rk.stiffness }}</text>
             <text v-if="rk.beamWidth" class="spec-item">拍框 {{ rk.beamWidth }}</text>
             <text v-if="rk.composition" class="spec-item">材质 {{ rk.composition }}</text>
+            <text v-if="rk.recommendedTension" class="spec-item">推荐磅数 {{ rk.recommendedTension }}</text>
+            <text v-if="rk.weightLevel" class="spec-item">重量级别 {{ rk.weightLevel }}</text>
+            <text v-if="rk.headSizeLevel" class="spec-item">拍面级别 {{ rk.headSizeLevel }}</text>
             <text v-if="rk.price" class="spec-item">购入 ¥{{ rk.price }}</text>
           </view>
 
@@ -179,6 +182,12 @@ const draft = reactive({
   stringPattern: '',
   powerLevel: '',
   composition: '',
+  year: '',
+  imageHd: '',
+  recommendedTension: '',
+  weightLevel: '',
+  headSizeLevel: '',
+  priceUsd: '',
   stringModel: '',
   tension: '52 / 50 lbs',
   stringDate: getTodayStr(),
@@ -225,6 +234,12 @@ function openEditor(rk) {
     draft.stringPattern = rk.stringPattern || ''
     draft.powerLevel = rk.powerLevel || ''
     draft.composition = rk.composition || ''
+    draft.year = rk.year || ''
+    draft.imageHd = rk.imageHd || ''
+    draft.recommendedTension = rk.recommendedTension || ''
+    draft.weightLevel = rk.weightLevel || ''
+    draft.headSizeLevel = rk.headSizeLevel || ''
+    draft.priceUsd = rk.priceUsd || ''
     draft.stringModel = rk.stringModel || ''
     draft.tension = rk.tension || ''
     draft.stringDate = rk.stringDate || getTodayStr()
@@ -246,6 +261,12 @@ function openEditor(rk) {
     draft.stringPattern = ''
     draft.powerLevel = ''
     draft.composition = ''
+    draft.year = ''
+    draft.imageHd = ''
+    draft.recommendedTension = ''
+    draft.weightLevel = ''
+    draft.headSizeLevel = ''
+    draft.priceUsd = ''
     draft.stringModel = 'Luxilon ALU Power 125'
     draft.tension = '52 / 50 lbs'
     draft.stringDate = getTodayStr()
@@ -276,6 +297,12 @@ function handleSave() {
     stringPattern: draft.stringPattern,
     powerLevel: draft.powerLevel,
     composition: draft.composition,
+    year: draft.year,
+    imageHd: draft.imageHd,
+    recommendedTension: draft.recommendedTension,
+    weightLevel: draft.weightLevel,
+    headSizeLevel: draft.headSizeLevel,
+    priceUsd: draft.priceUsd,
     stringModel: draft.stringModel,
     tension: draft.tension,
     stringDate: draft.stringDate,

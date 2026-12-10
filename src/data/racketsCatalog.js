@@ -1,51 +1,11 @@
 import { getRacketSvg } from '../utils/icons.js'
+import racketsData from './racketsData.json'
 
 export const RACKET_BRANDS = ['全部', 'Wilson', 'Babolat', 'Head', 'Yonex', 'Tecnifibre', 'Dunlop', 'Prince', 'Solinco', 'Volkl', 'ProKennex']
 
-export const RACKET_CATALOG = [
-  {"id":"wu1ul5","brand":"Wilson","name":"Wilson Ultra 100UL v5 - 2025","image":"/static/rackets/wu1ul5.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"9.70 oz / 275 g","balance":"2pts HH","swingweight":"290","stiffness":"65","beamWidth":"26.5mm (Tip/Shaft: 24.0mm / 24.5mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Carbon Fiber Graphite","theme":"ezone"},
-  {"id":"wupro8","brand":"Wilson","name":"Wilson Ultra Pro 18x20 v4 - 2023","image":"/static/rackets/wupro8.jpg","headSize":"97 sq. in. / 626 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.40 oz / 323 g","balance":"6pts HL","swingweight":"319","stiffness":"62","beamWidth":"20.6mm (Tip/Shaft: 20.6mm / 20.6mm)","stringPattern":"18 Mains/20 Crosses","powerLevel":"Low","composition":"Graphite","theme":"ezone"},
-  {"id":"wb9816","brand":"Wilson","name":"Wilson Blade 98 16x19 v9 - 2024","image":"/static/rackets/wb9816.jpg","headSize":"98 sq. in. / 632 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.40 oz / 323 g","balance":"4pts HL","swingweight":"324","stiffness":"62","beamWidth":"21.0mm (Tip/Shaft: 21.0mm / 21.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Basalt/Braided Graphite","theme":"blade"},
-  {"id":"wb18v","brand":"Wilson","name":"Wilson Blade 98 18x20 v9 - 2024","image":"/static/rackets/wb18v.jpg","headSize":"98 sq. in. / 632 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.40 oz / 323 g","balance":"4pts HL","swingweight":"330","stiffness":"60","beamWidth":"21.0mm (Tip/Shaft: 21.0mm / 21.0mm)","stringPattern":"18 Mains/20 Crosses","powerLevel":"Low","composition":"Basalt/Braided Graphite","theme":"blade"},
-  {"id":"wbprov","brand":"Wilson","name":"Wilson Blade Pro 18x20 v9 - 2024","image":"/static/rackets/wbprov.jpg","headSize":"98 sq. in. / 632 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.40 oz / 323 g","balance":"3pts HL","swingweight":"341","stiffness":"60","beamWidth":"21.5mm (Tip/Shaft: 21.5mm / 21.5mm)","stringPattern":"18 Mains/20 Crosses","powerLevel":"Low","composition":"Graphite","theme":"blade"},
-  {"id":"wrfpr","brand":"Wilson","name":"Wilson RF 01 Pro - 2024","image":"/static/rackets/wrfpr.jpg","headSize":"98 sq. in. / 632 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.90 oz / 337 g","balance":"6pts HL","swingweight":"331","stiffness":"67","beamWidth":"23.0mm (Tip/Shaft: 23.2mm / 22.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Carbon +Carbon Braid","theme":"speed"},
-  {"id":"wrf1r","brand":"Wilson","name":"Wilson RF 01 - 2024","image":"/static/rackets/wrf1r.jpg","headSize":"98 sq. in. / 632 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.20 oz / 318 g","balance":"5pts HL","swingweight":"319","stiffness":"64","beamWidth":"23.0mm (Tip/Shaft: 23.2mm / 22.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Carbon +Carbon Braid","theme":"speed"},
-  {"id":"bpdslr","brand":"Babolat","name":"Babolat Pure Drive Super Lite - 2025","image":"/static/rackets/bpdslr.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"9.50 oz / 269 g","balance":"2pts HL","swingweight":"295","stiffness":"68","beamWidth":"26.0mm (Tip/Shaft: 23.0mm / 23.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Graphite","theme":"puredrive"},
-  {"id":"bbstdr","brand":"Babolat","name":"Babolat Boost Drive - 2025","image":"/static/rackets/bbstdr.jpg","headSize":"105 sq. in. / 677 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"9.70 oz / 275 g","balance":"3pts HH","swingweight":"312","stiffness":"65","beamWidth":"26.0mm (Tip/Shaft: 23.0mm / 23.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Medium","composition":"Graphite","theme":"puredrive"},
-  {"id":"barol","brand":"Babolat","name":"Babolat Pure Aero Lite - 2023","image":"/static/rackets/barol.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"10.00 oz / 283 g","balance":"1pts HL","swingweight":"304","stiffness":"65","beamWidth":"26.0mm (Tip/Shaft: 23.0mm / 23.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Graphite","theme":"blade"},
-  {"id":"evops","brand":"Babolat","name":"Babolat EVO Strike - 2024","image":"/static/rackets/evops.jpg","headSize":"102 sq. in. / 658 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"10.70 oz / 303 g","balance":"4pts HL","swingweight":"309","stiffness":"66","beamWidth":"24.5mm (Tip/Shaft: 23.0mm / 23.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Graphite","theme":"clash"},
-  {"id":"hspdp","brand":"Head","name":"Head Speed Pro - 2024","image":"/static/rackets/hspdp.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.60 oz / 329 g","balance":"6pts HL","swingweight":"333","stiffness":"60","beamWidth":"23.0mm (Tip/Shaft: 23.0mm / 23.0mm)","stringPattern":"18 Mains/20 Crosses","powerLevel":"Low","composition":"Auxetic 2/Graphene Inside/Graphite","theme":"speed"},
-  {"id":"hspdm","brand":"Head","name":"Head Speed MP - 2024","image":"/static/rackets/hspdm.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.10 oz / 315 g","balance":"4pts HL","swingweight":"330","stiffness":"60","beamWidth":"23.0mm (Tip/Shaft: 23.0mm / 23.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Auxetic 2/Graphene 360+/Graphite","theme":"speed"},
-  {"id":"prpror","brand":"Head","name":"Head Prestige Pro - 2023","image":"/static/rackets/prpror.jpg","headSize":"98 sq. in. / 632 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.90 oz / 337 g","balance":"7pts HL","swingweight":"324","stiffness":"58","beamWidth":"20.0mm (Tip/Shaft: 20.0mm / 20.0mm)","stringPattern":"18 Mains/20 Crosses","powerLevel":"Low","composition":"Auxetic 2/Graphene Inside/Graphite","theme":"clash"},
-  {"id":"thprtr","brand":"Head","name":"Head Prestige Tour - 2023","image":"/static/rackets/thprtr.jpg","headSize":"95 sq. in. / 613 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.70 oz / 332 g","balance":"6pts HL","swingweight":"330","stiffness":"62","beamWidth":"22.0mm (Tip/Shaft: 22.0mm / 22.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Auxetic 2/Graphene Inside/Graphite","theme":"clash"},
-  {"id":"hboomp","brand":"Head","name":"Head Boom Pro - 2024","image":"/static/rackets/hboomp.jpg","headSize":"98 sq. in. / 632 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.50 oz / 326 g","balance":"7pts HL","swingweight":"323","stiffness":"64","beamWidth":"22.0mm (Tip/Shaft: 22.0mm / 21.5mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Auxetic 2/Graphene Inside/Graphite","theme":"puredrive"},
-  {"id":"hrem24","brand":"Head","name":"Head Extreme MP - 2024","image":"/static/rackets/hrem24.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.20 oz / 318 g","balance":"4pts HL","swingweight":"323","stiffness":"66","beamWidth":"26.0mm (Tip/Shaft: 23.0mm / 21.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Graphene 360+/Graphite","theme":"blade"},
-  {"id":"hrep24","brand":"Head","name":"Head Extreme Pro - 2024","image":"/static/rackets/hrep24.jpg","headSize":"98 sq. in. / 632 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.40 oz / 323 g","balance":"6pts HL","swingweight":"322","stiffness":"64","beamWidth":"23.0mm (Tip/Shaft: 22.0mm / 21.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Graphene 360+/Graphite","theme":"blade"},
-  {"id":"hgtrr","brand":"Head","name":"Head Gravity Tour - 2025","image":"/static/rackets/hgtrr.jpg","headSize":"98 sq. in. / 632 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.40 oz / 323 g","balance":"4pts HL","swingweight":"328","stiffness":"59","beamWidth":"22.0mm (Tip/Shaft: 22.0mm / 22.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Graphene Inside/Auxetic 2/Graphite","theme":"speed"},
-  {"id":"hgmpg","brand":"Head","name":"Head Gravity MP - 2025","image":"/static/rackets/hgmpg.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.00 oz / 312 g","balance":"3pts HL","swingweight":"323","stiffness":"57","beamWidth":"22.0mm (Tip/Shaft: 22.0mm / 22.0mm)","stringPattern":"16 Mains/20 Crosses","powerLevel":"Low-Medium","composition":"Graphene Inside/Auxetic 2/Graphite","theme":"speed"},
-  {"id":"hgprr","brand":"Head","name":"Head Gravity Pro - 2025","image":"/static/rackets/hgprr.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.70 oz / 332 g","balance":"7pts HL","swingweight":"329","stiffness":"59","beamWidth":"20.0mm (Tip/Shaft: 20.0mm / 20.0mm)","stringPattern":"18 Mains/20 Crosses","powerLevel":"Low","composition":"Graphene Inside/Auxetic 2/Graphite","theme":"speed"},
-  {"id":"ez98bb","brand":"Yonex","name":"Yonex EZONE 98 - 2025","image":"/static/rackets/ez98bb.jpg","headSize":"98 sq. in. / 632 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.40 oz / 323 g","balance":"6pts HL","swingweight":"320","stiffness":"63","beamWidth":"24.5mm (Tip/Shaft: 23.8mm / 19.5mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Minolon/2NAMD-Speed/HM Graphite","theme":"ezone"},
-  {"id":"ez10bb","brand":"Yonex","name":"Yonex EZONE 100 - 2025","image":"/static/rackets/ez10bb.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.20 oz / 318 g","balance":"4pts HL","swingweight":"315","stiffness":"68","beamWidth":"26.5mm (Tip/Shaft: 24.5mm / 23.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Minolon/2NAMD-Speed/HM Graphite","theme":"ezone"},
-  {"id":"ez1lbb","brand":"Yonex","name":"Yonex EZONE 100L - 2025","image":"/static/rackets/ez1lbb.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"10.60 oz / 300 g","balance":"3pts HL","swingweight":"310","stiffness":"67","beamWidth":"26.5mm (Tip/Shaft: 24.5mm / 23.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Minolon/2NAMD-Speed/HM Graphite","theme":"ezone"},
-  {"id":"tf40r9","brand":"Tecnifibre","name":"Tecnifibre TF40 290 16x19 - 2024","image":"/static/rackets/tf40r9.jpg","headSize":"98 sq. in. / 632 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"10.70 oz / 303 g","balance":"3pts HL","swingweight":"312","stiffness":"65","beamWidth":"22.0mm (Tip/Shaft: 22.0mm / 22.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low","composition":"Dynacore XTC/Graphite","theme":"speed"},
-  {"id":"tf40r1","brand":"Tecnifibre","name":"Tecnifibre TF40 305 16x19 - 2024","image":"/static/rackets/tf40r1.jpg","headSize":"98 sq. in. / 632 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.30 oz / 320 g","balance":"3pts HL","swingweight":"320","stiffness":"64","beamWidth":"22.0mm (Tip/Shaft: 22.0mm / 22.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low","composition":"Dynacore XTC/Graphite","theme":"speed"},
-  {"id":"tf40r2","brand":"Tecnifibre","name":"Tecnifibre TF40 305 18x20 - 2024","image":"/static/rackets/tf40r2.jpg","headSize":"98 sq. in. / 632 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.40 oz / 323 g","balance":"3pts HL","swingweight":"330","stiffness":"64","beamWidth":"22.0mm (Tip/Shaft: 22.0mm / 22.0mm)","stringPattern":"18 Mains/20 Crosses","powerLevel":"Low","composition":"Dynacore XTC/Graphite","theme":"speed"},
-  {"id":"dfx7r","brand":"Dunlop","name":"Dunlop FX 700 - 2023","image":"/static/rackets/dfx7r.jpg","headSize":"107 sq. in. / 690 sq. cm.","length":"27.50 inches / 69.85 cm","weight":"9.80 oz / 278 g","balance":"0pts EB","swingweight":"325","stiffness":"67","beamWidth":"27.0mm (Tip/Shaft: 23.0mm / 23.0mm)","stringPattern":"16 Mains/18 Crosses","powerLevel":"Medium","composition":"Sonic Core Infinergy/Graphite","theme":"ezone"},
-  {"id":"dcx2s","brand":"Dunlop","name":"Dunlop CX 200 - 2024","image":"/static/rackets/dcx2s.jpg","headSize":"98 sq. in. / 632 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.30 oz / 320 g","balance":"7pts HL","swingweight":"308","stiffness":"64","beamWidth":"21.5mm (Tip/Shaft: 21.5mm / 21.5mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Sonic Core Infinergy/Graphite","theme":"clash"},
-  {"id":"dcx2t6","brand":"Dunlop","name":"Dunlop CX 200 Tour 16x19 - 2024","image":"/static/rackets/dcx2t6.jpg","headSize":"95 sq. in. / 613 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.50 oz / 326 g","balance":"7pts HL","swingweight":"314","stiffness":"66","beamWidth":"20.5mm (Tip/Shaft: 20.5mm / 20.5mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Sonic Core Infinergy/Graphite","theme":"clash"},
-  {"id":"dcx4r","brand":"Dunlop","name":"Dunlop CX 400 - 2024","image":"/static/rackets/dcx4r.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"10.60 oz / 300 g","balance":"2pts HL","swingweight":"313","stiffness":"69","beamWidth":"24.0mm (Tip/Shaft: 24.0mm / 24.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Sonic Core Infinergy/Graphite","theme":"clash"},
-  {"id":"dcx4t","brand":"Dunlop","name":"Dunlop CX 400 Tour - 2024","image":"/static/rackets/dcx4t.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.20 oz / 318 g","balance":"4pts HL","swingweight":"317","stiffness":"66","beamWidth":"23.0mm (Tip/Shaft: 23.0mm / 23.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Sonic Core Infinergy/Graphite","theme":"clash"},
-  {"id":"atr98","brand":"Prince","name":"Prince ATS Textreme Tour 98 - 2022","image":"/static/rackets/atr98.jpg","headSize":"98 sq. in. / 632 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.40 oz / 323 g","balance":"6pts HL","swingweight":"325","stiffness":"62","beamWidth":"23.0mm (Tip/Shaft: 23.0mm / 20.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Textreme/Twaron/Graphite","theme":"blade"},
-  {"id":"atr10p","brand":"Prince","name":"Prince ATS Textreme Tour 100P - 2022","image":"/static/rackets/atr10p.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.40 oz / 323 g","balance":"7pts HL","swingweight":"322","stiffness":"61","beamWidth":"23.0mm (Tip/Shaft: 22.0mm / 20.0mm)","stringPattern":"18 Mains/20 Crosses","powerLevel":"Low","composition":"Textreme/Twaron/Graphite","theme":"blade"},
-  {"id":"atr310","brand":"Prince","name":"Prince ATS Textreme Tour 100 (310) - 2022","image":"/static/rackets/atr310.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.50 oz / 326 g","balance":"7pts HL","swingweight":"323","stiffness":"62","beamWidth":"23.0mm (Tip/Shaft: 22.0mm / 20.0mm)","stringPattern":"16 Mains/18 Crosses","powerLevel":"Low-Medium","composition":"Textreme/Twaron/Graphite","theme":"blade"},
-  {"id":"phnx5","brand":"Prince","name":"Prince Phantom 100X (305g) - 2024","image":"/static/rackets/phnx5.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.40 oz / 323 g","balance":"6pts HL","swingweight":"320","stiffness":"59","beamWidth":"20.5mm (Tip/Shaft: 22.0mm / 18.0mm)","stringPattern":"16 Mains/18 Crosses","powerLevel":"Low-Medium","composition":"Textreme/Zylon/Graphite","theme":"ezone"},
-  {"id":"phnp1","brand":"Prince","name":"Prince Phantom 100P - 2024","image":"/static/rackets/phnp1.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.50 oz / 326 g","balance":"6pts HL","swingweight":"324","stiffness":"59","beamWidth":"19.5mm (Tip/Shaft: 20.5mm / 16.5mm)","stringPattern":"16 Mains/18 Crosses","powerLevel":"Low-Medium","composition":"Textreme/Zylon/Graphite","theme":"ezone"},
-  {"id":"blko30","brand":"Solinco","name":"Solinco Blackout 300 - 2022","image":"/static/rackets/blko30.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.30 oz / 320 g","balance":"6pts HL","swingweight":"316","stiffness":"71","beamWidth":"26.0mm (Tip/Shaft: 23.5mm / 23.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"40T Carbon/Graphite","theme":"speed"},
-  {"id":"whto30","brand":"Solinco","name":"Solinco Whiteout 305 - 2022","image":"/static/rackets/whto30.jpg","headSize":"98 sq. in. / 632 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.40 oz / 323 g","balance":"4pts HL","swingweight":"327","stiffness":"66","beamWidth":"21.7mm (Tip/Shaft: 21.7mm / 21.7mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low","composition":"40T Carbon/Graphite","theme":"speed"},
-  {"id":"vosv8m","brand":"Volkl","name":"Volkl Vostra V8 300 - 2024","image":"/static/rackets/vosv8m.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.20 oz / 318 g","balance":"5pts HL","swingweight":"323","stiffness":"67","beamWidth":"24.0mm (Tip/Shaft: 22.0mm / 22.0mm)","stringPattern":"16 Mains/18 Crosses","powerLevel":"Low-Medium","composition":"Red Cell/Graphite","theme":"clash"},
-  {"id":"vosv10","brand":"Volkl","name":"Volkl Vostra V10 300g - 2024","image":"/static/rackets/vosv10.jpg","headSize":"98 sq. in. / 632 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.20 oz / 318 g","balance":"3pts HL","swingweight":"314","stiffness":"68","beamWidth":"22.5mm (Tip/Shaft: 20.5mm / 21.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low-Medium","composition":"Red Cell/Graphite","theme":"clash"},
-  {"id":"pba315","brand":"ProKennex","name":"ProKennex Ki Black Ace (315) - 2022","image":"/static/rackets/pba315.jpg","headSize":"100 sq. in. / 645 sq. cm.","length":"27.00 inches / 68.58 cm","weight":"11.80 oz / 335 g","balance":"7pts HL","swingweight":"325","stiffness":"56","beamWidth":"21.0mm (Tip/Shaft: 21.0mm / 21.0mm)","stringPattern":"16 Mains/19 Crosses","powerLevel":"Low","composition":"SpiralTech Graphite","theme":"speed"}
-]
+export const WEIGHT_LEVELS = ['全部', '轻量', '中等', '偏重', '重']
+
+export const RACKET_CATALOG = racketsData
 
 export function getRacketByCatalogId(catalogId) {
   if (!catalogId) return null
@@ -53,20 +13,27 @@ export function getRacketByCatalogId(catalogId) {
   return found || null
 }
 
-export function searchRacketCatalog({ brand = '全部', keyword = '' } = {}) {
+export function searchRacketCatalog({ brand = '全部', weightLevel = '全部', keyword = '' } = {}) {
   const kw = String(keyword || '').trim().toLowerCase()
   return RACKET_CATALOG.filter((item) => {
     if (brand && brand !== '全部' && item.brand !== brand) {
       return false
     }
+    if (weightLevel && weightLevel !== '全部' && item.weightLevel !== weightLevel) {
+      return false
+    }
     if (!kw) return true
     const haystack = [
       item.name,
+      item.model,
       item.brand,
+      item.year,
       item.stringPattern,
       item.composition,
       item.headSize,
-      item.weight
+      item.weight,
+      item.weightLevel,
+      item.headSizeLevel
     ]
       .map((v) => String(v || '').toLowerCase())
       .join(' ')
@@ -74,12 +41,16 @@ export function searchRacketCatalog({ brand = '全部', keyword = '' } = {}) {
   })
 }
 
-export function getRacketImage(racket) {
+export function getRacketImage(racket, hd = false) {
   if (!racket) return getRacketSvg('blade')
+  if (hd && racket.imageHd) return racket.imageHd
   if (racket.image) return racket.image
   if (racket.catalogId) {
     const catalogItem = getRacketByCatalogId(racket.catalogId)
-    if (catalogItem && catalogItem.image) return catalogItem.image
+    if (catalogItem) {
+      if (hd && catalogItem.imageHd) return catalogItem.imageHd
+      if (catalogItem.image) return catalogItem.image
+    }
   }
   return getRacketSvg(racket.theme || 'blade')
 }

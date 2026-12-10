@@ -28,24 +28,48 @@
         </view>
       </scroll-view>
 
+      <scroll-view class="pk-weights" scroll-x :show-scrollbar="false">
+        <view class="pk-weights-inner">
+          <view
+            v-for="w in weightLevels"
+            :key="w"
+            class="pk-weight-chip"
+            :class="{ 'pk-weight-chip--active': w === activeWeight }"
+            @tap="selectWeight(w)"
+          >
+            {{ w }}
+          </view>
+        </view>
+      </scroll-view>
+
       <view class="pk-hint">
         共找到 {{ filteredRackets.length }} 款球拍 · 点击查看完整参数并添加
       </view>
     </view>
 
     <!-- 列表 -->
-    <scroll-view class="pk-list" scroll-y>
+    <scroll-view class="pk-list" scroll-y @scrolltolower="loadMore">
       <view
-        v-for="item in filteredRackets"
+        v-for="item in visibleRackets"
         :key="item.id"
         class="pk-card"
         @tap="openDetail(item)"
       >
         <view class="pk-card-left">
-          <image :src="item.image" class="pk-img" mode="aspectFit" />
+          <image
+            :src="getCardImgSrc(item, false)"
+            class="pk-img"
+            mode="aspectFit"
+            @error="handleImgError(item.id)"
+          />
         </view>
         <view class="pk-card-right">
-          <view class="pk-brand-tag">{{ item.brand }}</view>
+          <view class="pk-tag-row">
+            <view class="pk-brand-tag">{{ item.brand }}</view>
+            <view v-if="item.weightLevel" class="pk-mini-tag">{{ item.weightLevel }}</view>
+            <view v-if="item.headSizeLevel" class="pk-mini-tag">{{ item.headSizeLevel }}</view>
+            <view v-if="item.year" class="pk-mini-tag">{{ item.year }}</view>
+          </view>
           <view class="pk-name">{{ item.name }}</view>
           <view class="pk-specs">
             <view class="pk-spec-row">
@@ -88,6 +112,14 @@
               <text class="pk-spec-label">材质</text>
               <text class="pk-spec-value">{{ item.composition }}</text>
             </view>
+            <view v-if="item.recommendedTension" class="pk-spec-row">
+              <text class="pk-spec-label">推荐磅数</text>
+              <text class="pk-spec-value">{{ item.recommendedTension }}</text>
+            </view>
+            <view v-if="item.priceUsd" class="pk-spec-row">
+              <text class="pk-spec-label">参考价</text>
+              <text class="pk-spec-value">${{ item.priceUsd }}</text>
+            </view>
           </view>
           <view class="pk-card-cta">选用此拍 ›</view>
         </view>
@@ -98,6 +130,15 @@
         <view class="pk-empty-btn" @tap="resetFilter">重置筛选</view>
       </view>
 
+      <view v-if="hasMore" class="pk-more-wrap">
+        <view class="pk-more-btn" @tap="loadMore">
+          加载更多（已显示 {{ visibleRackets.length }} / {{ filteredRackets.length }} 款）
+        </view>
+      </view>
+      <view v-else-if="filteredRackets.length > 0" class="pk-more-done">
+        已显示全部 {{ filteredRackets.length }} 款球拍
+      </view>
+
       <view class="pk-list-bottom"></view>
     </scroll-view>
 
@@ -105,7 +146,12 @@
     <view v-if="selectedRacket" class="ta-mask" @tap="closeDetail">
       <view class="ta-sheet" @tap.stop>
         <view class="ta-sheet-head">
-          <image :src="selectedRacket.image" class="ta-sheet-img" mode="aspectFit" />
+          <image
+            :src="getCardImgSrc(selectedRacket, true)"
+            class="ta-sheet-img"
+            mode="aspectFit"
+            @error="handleImgError(selectedRacket.id)"
+          />
           <view class="ta-sheet-title-wrap">
             <view class="pk-brand-tag">{{ selectedRacket.brand }}</view>
             <view class="ta-sheet-title">{{ selectedRacket.name }}</view>
@@ -154,6 +200,26 @@
             <view class="ta-param-row">
               <text class="ta-param-label">拍框材质</text>
               <text class="ta-param-value">{{ selectedRacket.composition }}</text>
+            </view>
+            <view v-if="selectedRacket.year" class="ta-param-row">
+              <text class="ta-param-label">年份</text>
+              <text class="ta-param-value">{{ selectedRacket.year }}</text>
+            </view>
+            <view v-if="selectedRacket.recommendedTension" class="ta-param-row">
+              <text class="ta-param-label">推荐磅数</text>
+              <text class="ta-param-value">{{ selectedRacket.recommendedTension }}</text>
+            </view>
+            <view v-if="selectedRacket.weightLevel" class="ta-param-row">
+              <text class="ta-param-label">重量级别</text>
+              <text class="ta-param-value">{{ selectedRacket.weightLevel }}</text>
+            </view>
+            <view v-if="selectedRacket.headSizeLevel" class="ta-param-row">
+              <text class="ta-param-label">拍面级别</text>
+              <text class="ta-param-value">{{ selectedRacket.headSizeLevel }}</text>
+            </view>
+            <view v-if="selectedRacket.priceUsd" class="ta-param-row">
+              <text class="ta-param-label">参考价（USD）</text>
+              <text class="ta-param-value">${{ selectedRacket.priceUsd }}</text>
             </view>
           </view>
 
@@ -205,15 +271,25 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { requireAuth } from '../../utils/auth'
 import { saveRacket, getTodayStr } from '../../utils/store'
-import { RACKET_BRANDS, searchRacketCatalog } from '../../data/racketsCatalog.js'
+import {
+  RACKET_BRANDS,
+  WEIGHT_LEVELS,
+  searchRacketCatalog,
+  getRacketImage
+} from '../../data/racketsCatalog.js'
+import { getRacketSvg } from '../../utils/icons'
 
 const brands = RACKET_BRANDS
+const weightLevels = WEIGHT_LEVELS
 const keyword = ref('')
 const activeBrand = ref('全部')
+const activeWeight = ref('全部')
+const displayCount = ref(30)
+const failedImgIds = ref({})
 const selectedRacket = ref(null)
 
 const form = ref({
@@ -224,8 +300,19 @@ const form = ref({
 })
 
 const filteredRackets = computed(() =>
-  searchRacketCatalog({ brand: activeBrand.value, keyword: keyword.value })
+  searchRacketCatalog({
+    brand: activeBrand.value,
+    weightLevel: activeWeight.value,
+    keyword: keyword.value
+  })
 )
+
+const visibleRackets = computed(() => filteredRackets.value.slice(0, displayCount.value))
+const hasMore = computed(() => displayCount.value < filteredRackets.value.length)
+
+watch([activeBrand, activeWeight, keyword], () => {
+  displayCount.value = 30
+})
 
 onShow(() => {
   requireAuth()
@@ -235,13 +322,35 @@ function selectBrand(brand) {
   activeBrand.value = brand
 }
 
+function selectWeight(weight) {
+  activeWeight.value = weight
+}
+
 function clearKeyword() {
   keyword.value = ''
+}
+
+function loadMore() {
+  if (!hasMore.value) return
+  displayCount.value += 30
 }
 
 function resetFilter() {
   keyword.value = ''
   activeBrand.value = '全部'
+  activeWeight.value = '全部'
+  displayCount.value = 30
+}
+
+function getCardImgSrc(item, hd = false) {
+  if (!item) return getRacketSvg('blade')
+  if (failedImgIds.value[item.id]) return getRacketSvg(item.theme || 'blade')
+  return getRacketImage(item, hd)
+}
+
+function handleImgError(id) {
+  if (!id) return
+  failedImgIds.value = { ...failedImgIds.value, [id]: true }
 }
 
 function openDetail(item) {
@@ -285,7 +394,13 @@ function confirmAddRacket() {
     stringModel: form.value.stringModel,
     tension: form.value.tension,
     stringDate: form.value.stringDate,
-    price: isFinite(priceNum) && priceNum > 0 ? priceNum : 0
+    price: isFinite(priceNum) && priceNum > 0 ? priceNum : 0,
+    year: item.year,
+    imageHd: item.imageHd,
+    recommendedTension: item.recommendedTension,
+    weightLevel: item.weightLevel,
+    headSizeLevel: item.headSizeLevel,
+    priceUsd: item.priceUsd
   })
   uni.showToast({ title: '已添加到我的球拍', icon: 'success' })
   setTimeout(() => {
@@ -371,6 +486,34 @@ function confirmAddRacket() {
   border-color: #137347;
 }
 
+.pk-weights {
+  margin-top: 14rpx;
+  white-space: nowrap;
+}
+
+.pk-weights-inner {
+  display: inline-flex;
+  align-items: center;
+}
+
+.pk-weight-chip {
+  display: inline-block;
+  padding: 8rpx 22rpx;
+  margin-right: 14rpx;
+  border-radius: 999rpx;
+  background-color: #FFFFFF;
+  color: #4A554E;
+  font-size: 22rpx;
+  border: 1rpx solid #E2E8E4;
+}
+
+.pk-weight-chip--active {
+  background-color: #E8F3EC;
+  color: #137347;
+  border-color: #137347;
+  font-weight: 600;
+}
+
 .pk-hint {
   margin-top: 16rpx;
   font-size: 22rpx;
@@ -414,15 +557,32 @@ function confirmAddRacket() {
   flex-direction: column;
 }
 
+.pk-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
 .pk-brand-tag {
   display: inline-block;
-  align-self: flex-start;
   padding: 4rpx 14rpx;
+  margin-right: 8rpx;
   border-radius: 8rpx;
   background-color: #E8F3EC;
   color: #137347;
   font-size: 20rpx;
   font-weight: 600;
+}
+
+.pk-mini-tag {
+  display: inline-block;
+  padding: 4rpx 12rpx;
+  margin-right: 8rpx;
+  margin-top: 4rpx;
+  border-radius: 8rpx;
+  background-color: #F1F4F2;
+  color: #6B756F;
+  font-size: 18rpx;
 }
 
 .pk-name {
@@ -484,6 +644,29 @@ function confirmAddRacket() {
   background-color: #137347;
   color: #FFFFFF;
   font-size: 24rpx;
+}
+
+.pk-more-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 12rpx 0 8rpx;
+}
+
+.pk-more-btn {
+  padding: 16rpx 44rpx;
+  border-radius: 999rpx;
+  background-color: #FFFFFF;
+  border: 1rpx solid #137347;
+  color: #137347;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.pk-more-done {
+  text-align: center;
+  padding: 20rpx 0 8rpx;
+  font-size: 22rpx;
+  color: #A6B0AA;
 }
 
 .pk-list-bottom {

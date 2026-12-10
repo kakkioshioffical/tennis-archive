@@ -90,6 +90,12 @@ function buildDefaultRacket(id, catalogId, extra) {
     stringPattern: catalog.stringPattern || '',
     powerLevel: catalog.powerLevel || '',
     composition: catalog.composition || '',
+    year: catalog.year || '',
+    imageHd: catalog.imageHd || '',
+    recommendedTension: catalog.recommendedTension || '',
+    weightLevel: catalog.weightLevel || '',
+    headSizeLevel: catalog.headSizeLevel || '',
+    priceUsd: catalog.priceUsd || '',
     theme: catalog.theme || 'blade',
     ...extra
   }
