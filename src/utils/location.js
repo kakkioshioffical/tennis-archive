@@ -7,6 +7,26 @@ export const DEFAULT_COORDS = {
   city: '杭州'
 }
 
+// 主要城市中心坐标，用于关键词定位与最近城市推断
+export const CITY_CENTERS = [
+  { name: '杭州', latitude: 30.2302, longitude: 120.2289 },
+  { name: '北京', latitude: 39.9791, longitude: 116.4347 },
+  { name: '上海', latitude: 31.17, longitude: 121.44 },
+  { name: '深圳', latitude: 22.5402, longitude: 114.0152 },
+  { name: '广州', latitude: 23.1589, longitude: 113.3672 },
+  { name: '成都', latitude: 30.5639, longitude: 104.065 },
+  { name: '武汉', latitude: 30.5389, longitude: 114.38 }
+]
+
+// 搜索半径选项
+export const RADIUS_OPTIONS = [
+  { label: '3km', meters: 3000 },
+  { label: '5km', meters: 5000 },
+  { label: '10km', meters: 10000 },
+  { label: '20km', meters: 20000 },
+  { label: '50km', meters: 50000 }
+]
+
 // 内置真实网球场地理坐标库
 export const BUILTIN_TENNIS_VENUES = [
   // 杭州
@@ -194,6 +214,44 @@ export function calculateDistanceMeters(lat1, lng1, lat2, lng2) {
   return Math.round(R * c)
 }
 
+// 根据坐标推断最近城市，超出阈值返回“当前位置”
+export function resolveNearestCity(latitude, longitude, maxDistanceMeters = 80000) {
+  const lat = Number(latitude)
+  const lng = Number(longitude)
+  if (!isFinite(lat) || !isFinite(lng)) return '当前位置'
+
+  let nearest = null
+  let nearestDistance = Infinity
+  CITY_CENTERS.forEach((city) => {
+    const d = calculateDistanceMeters(lat, lng, city.latitude, city.longitude)
+    if (d < nearestDistance) {
+      nearestDistance = d
+      nearest = city
+    }
+  })
+
+  if (nearest && nearestDistance <= Number(maxDistanceMeters)) {
+    return nearest.name
+  }
+  return '当前位置'
+}
+
+// 根据关键词解析城市，命中返回城市对象，否则返回 null
+export function resolveCityByKeyword(keyword) {
+  const kw = String(keyword || '').trim()
+  if (!kw) return null
+
+  for (let i = 0; i < CITY_CENTERS.length; i++) {
+    const city = CITY_CENTERS[i]
+    const name = city.name
+    const nameWithSuffix = name + '市'
+    if (kw.includes(name) || kw.includes(nameWithSuffix)) {
+      return { name: city.name, latitude: city.latitude, longitude: city.longitude }
+    }
+  }
+  return null
+}
+
 // 距离格式化
 export function formatDistance(meters) {
   const m = Number(meters || 0)
@@ -324,22 +382,44 @@ function fetchOnlineTennisPois({ latitude, longitude, radiusMeters = 12000 }) {
   })
 }
 
-// 搜索网球场：合并在线 POI 与内置坐标库，计算距离并排序
-export async function searchTennisVenues({
+// 按位置与关键词查询网球场，返回完整结果对象
+export async function queryVenuesByLocation({
   latitude = DEFAULT_COORDS.latitude,
   longitude = DEFAULT_COORDS.longitude,
   keyword = '',
-  radiusMeters = 15000
+  radiusMeters = 20000
 } = {}) {
-  const lat = Number(latitude)
-  const lng = Number(longitude)
+  const rawKw = String(keyword || '').trim()
+  const radius = Math.max(1000, Number(radiusMeters) || 20000)
+
+  let queryLat = Number(latitude)
+  let queryLng = Number(longitude)
+  let city = ''
+  let effectiveKw = rawKw
+
+  const matchedCity = resolveCityByKeyword(rawKw)
+  if (matchedCity) {
+    queryLat = matchedCity.latitude
+    queryLng = matchedCity.longitude
+    city = matchedCity.name
+    const nameWithSuffix = matchedCity.name + '市'
+    const stripped = rawKw.replace(nameWithSuffix, '').replace(matchedCity.name, '').trim()
+    if (rawKw === matchedCity.name || rawKw === nameWithSuffix) {
+      effectiveKw = ''
+    } else {
+      effectiveKw = stripped
+    }
+  } else {
+    city = resolveNearestCity(queryLat, queryLng)
+    effectiveKw = rawKw
+  }
 
   let online = []
   try {
     online = await fetchOnlineTennisPois({
-      latitude: lat,
-      longitude: lng,
-      radiusMeters
+      latitude: queryLat,
+      longitude: queryLng,
+      radiusMeters: radius
     })
   } catch (e) {
     online = []
@@ -362,8 +442,8 @@ export async function searchTennisVenues({
   // 计算距离
   const withDistance = merged.map((item) => {
     const distanceMeters = calculateDistanceMeters(
-      lat,
-      lng,
+      queryLat,
+      queryLng,
       item.latitude,
       item.longitude
     )
@@ -374,13 +454,17 @@ export async function searchTennisVenues({
     }
   })
 
+  // 严格按半径过滤
+  const nearby = withDistance.filter((item) => item.distanceMeters <= radius)
+  const totalNearbyCount = nearby.length
+
   // 关键词过滤
-  const kw = String(keyword || '').trim()
-  const isGeneric = kw === '' || kw === '网球场' || kw === '网球'
+  const genericKeywords = ['网球场', '网球', '附近网球场', '附近全部']
+  const isGeneric = !effectiveKw || genericKeywords.indexOf(effectiveKw) >= 0
   const filtered = isGeneric
-    ? withDistance
-    : withDistance.filter((item) => {
-        const target = kw.toLowerCase()
+    ? nearby
+    : nearby.filter((item) => {
+        const target = effectiveKw.toLowerCase()
         return (
           String(item.name || '').toLowerCase().includes(target) ||
           String(item.address || '').toLowerCase().includes(target) ||
@@ -390,5 +474,20 @@ export async function searchTennisVenues({
 
   // 按距离升序，返回前 16 条
   filtered.sort((a, b) => a.distanceMeters - b.distanceMeters)
-  return filtered.slice(0, 16)
+  const venues = filtered.slice(0, 16)
+
+  return {
+    venues,
+    center: { latitude: queryLat, longitude: queryLng },
+    city,
+    radiusMeters: radius,
+    keyword: rawKw,
+    totalNearbyCount
+  }
+}
+
+// 向后兼容：仅返回场馆列表
+export async function searchTennisVenues(options = {}) {
+  const result = await queryVenuesByLocation(options)
+  return result.venues
 }

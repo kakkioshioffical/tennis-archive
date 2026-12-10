@@ -43,12 +43,29 @@
 
       <!-- 地图下方操作栏 -->
       <view class="vm-map-actions">
-        <text class="vm-status">{{ statusMsg }}</text>
+        <view class="vm-status-wrap">
+          <text class="vm-status">{{ summaryText }}</text>
+          <text class="vm-status-hint">{{ locationHint }}</text>
+        </view>
         <view class="vm-action-btns">
           <text class="vm-action-btn" @tap="initLocationAndFetch">重新定位</text>
           <!-- #ifdef MP-WEIXIN -->
           <text class="vm-action-btn vm-action-btn-primary" @tap="handleOpenNativeMap">微信地图选点</text>
           <!-- #endif -->
+        </view>
+      </view>
+
+      <!-- 距离范围筛选栏 -->
+      <view class="vm-radius-row">
+        <text class="vm-radius-label">范围</text>
+        <view class="vm-radius-tags">
+          <text
+            v-for="opt in radiusOptions"
+            :key="opt.meters"
+            class="vm-radius-tag"
+            :class="{ 'vm-radius-tag-active': selectedRadius === opt.meters }"
+            @tap="handleSelectRadius(opt.meters)"
+          >{{ opt.label }}</text>
         </view>
       </view>
 
@@ -106,7 +123,12 @@
         </view>
 
         <view v-if="!loading && venues.length === 0" class="vm-empty">
-          <text class="vm-empty-text">暂无匹配的网球场，试试其他关键词</text>
+          <text class="vm-empty-text">当前 {{ activeCity }} {{ radiusLabel }} 范围内暂无符合条件的网球场</text>
+          <text
+            v-if="selectedRadius < 50000"
+            class="vm-empty-expand"
+            @tap="handleExpandRadius"
+          >扩大范围至 50km</text>
         </view>
 
         <view v-if="historyVenues.length > 0" class="vm-history">
@@ -127,7 +149,13 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { DEFAULT_COORDS, getUserLocation, searchTennisVenues } from '../utils/location'
+import {
+  DEFAULT_COORDS,
+  RADIUS_OPTIONS,
+  getUserLocation,
+  queryVenuesByLocation,
+  resolveNearestCity
+} from '../utils/location'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -144,8 +172,32 @@ const venues = ref([])
 const loading = ref(false)
 const statusMsg = ref('正在定位附近网球场...')
 const activeVenueId = ref('')
+const selectedRadius = ref(20000)
+const activeCity = ref(DEFAULT_COORDS.city || '杭州')
+const totalNearbyCount = ref(0)
+const locationHint = ref('正在定位附近网球场...')
 
-const quickKeywords = ['附近网球场', '奥体', '室内', '北京', '上海', '深圳']
+const radiusOptions = RADIUS_OPTIONS
+
+const quickKeywords = ['附近全部', '奥体', '室内', '体育公园', '杭州', '北京', '上海', '深圳']
+
+const radiusLabel = computed(() => {
+  const matched = RADIUS_OPTIONS.find((opt) => opt.meters === selectedRadius.value)
+  if (matched) return matched.label
+  return Math.round(selectedRadius.value / 1000) + 'km'
+})
+
+const summaryText = computed(() => {
+  return (
+    '当前位置：' +
+    activeCity.value +
+    ' · ' +
+    radiusLabel.value +
+    '内找到 ' +
+    venues.value.length +
+    ' 家球场'
+  )
+})
 
 const wxMarkers = computed(() => {
   return venues.value.slice(0, 10).map((v, idx) => ({
@@ -188,27 +240,48 @@ watch(
   }
 )
 
+async function fetchVenuesForCurrentState(presetKw) {
+  if (typeof presetKw === 'string') {
+    searchKeyword.value = presetKw === '附近全部' ? '' : presetKw
+  }
+  loading.value = true
+  try {
+    const res = await queryVenuesByLocation({
+      latitude: centerLat.value,
+      longitude: centerLng.value,
+      keyword: searchKeyword.value,
+      radiusMeters: selectedRadius.value
+    })
+    centerLat.value = res.center.latitude
+    centerLng.value = res.center.longitude
+    activeCity.value = res.city
+    venues.value = Array.isArray(res.venues) ? res.venues : []
+    totalNearbyCount.value = res.totalNearbyCount || 0
+    activeVenueId.value = venues.value.length > 0 ? venues.value[0].id : ''
+    statusMsg.value = summaryText.value
+  } catch (e) {
+    venues.value = []
+    activeVenueId.value = ''
+    statusMsg.value = '查询失败，请重试'
+  } finally {
+    loading.value = false
+  }
+}
+
 async function initLocationAndFetch() {
   loading.value = true
   statusMsg.value = '正在定位附近网球场...'
+  locationHint.value = '正在定位附近网球场...'
   try {
     const loc = await getUserLocation()
     if (loc) {
       centerLat.value = loc.latitude
       centerLng.value = loc.longitude
-      statusMsg.value = loc.message || '已定位当前位置'
+      activeCity.value = resolveNearestCity(loc.latitude, loc.longitude)
+      locationHint.value = loc.message || '已定位当前位置'
     }
-    const list = await searchTennisVenues({
-      latitude: centerLat.value,
-      longitude: centerLng.value,
-      keyword: searchKeyword.value
-    })
-    venues.value = Array.isArray(list) ? list : []
-    if (venues.value.length > 0) {
-      activeVenueId.value = venues.value[0].id
-    } else {
-      activeVenueId.value = ''
-    }
+    searchKeyword.value = ''
+    await fetchVenuesForCurrentState()
   } catch (e) {
     statusMsg.value = '定位失败，请重试'
     venues.value = []
@@ -218,32 +291,17 @@ async function initLocationAndFetch() {
 }
 
 async function handleKeywordSearch(presetKw) {
-  if (typeof presetKw === 'string') {
-    searchKeyword.value = presetKw === '附近网球场' ? '' : presetKw
-  }
-  loading.value = true
-  try {
-    const list = await searchTennisVenues({
-      latitude: centerLat.value,
-      longitude: centerLng.value,
-      keyword: searchKeyword.value
-    })
-    venues.value = Array.isArray(list) ? list : []
-    if (venues.value.length > 0) {
-      activeVenueId.value = venues.value[0].id
-      const first = venues.value[0]
-      if (Number(first.distanceMeters) > 30000) {
-        centerLat.value = first.latitude
-        centerLng.value = first.longitude
-      }
-    } else {
-      activeVenueId.value = ''
-    }
-  } catch (e) {
-    venues.value = []
-  } finally {
-    loading.value = false
-  }
+  await fetchVenuesForCurrentState(presetKw)
+}
+
+async function handleSelectRadius(meters) {
+  selectedRadius.value = meters
+  await fetchVenuesForCurrentState()
+}
+
+async function handleExpandRadius() {
+  selectedRadius.value = 50000
+  await fetchVenuesForCurrentState()
 }
 
 function handleMarkerTap(e) {
@@ -441,11 +499,56 @@ function handleMaskTap() {
   margin-bottom: 16rpx;
 }
 
+.vm-status-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  margin-right: 12rpx;
+}
+
 .vm-status {
   font-size: 22rpx;
+  color: #16211b;
+  font-weight: 500;
+}
+
+.vm-status-hint {
+  font-size: 20rpx;
   color: #8a938d;
-  flex: 1;
+  margin-top: 4rpx;
+}
+
+.vm-radius-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16rpx;
+}
+
+.vm-radius-label {
+  font-size: 22rpx;
+  color: #8a938d;
   margin-right: 12rpx;
+}
+
+.vm-radius-tags {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.vm-radius-tag {
+  font-size: 22rpx;
+  color: #1a5c43;
+  background: #e8f2ed;
+  border-radius: 24rpx;
+  padding: 8rpx 20rpx;
+  margin-right: 12rpx;
+  margin-bottom: 8rpx;
+}
+
+.vm-radius-tag-active {
+  background: #1a5c43;
+  color: #ffffff;
 }
 
 .vm-action-btns {
@@ -598,6 +701,16 @@ function handleMaskTap() {
 .vm-empty-text {
   font-size: 24rpx;
   color: #8a938d;
+}
+
+.vm-empty-expand {
+  display: inline-block;
+  margin-top: 20rpx;
+  font-size: 24rpx;
+  color: #ffffff;
+  background: #1a5c43;
+  border-radius: 24rpx;
+  padding: 10rpx 28rpx;
 }
 
 .vm-history {
