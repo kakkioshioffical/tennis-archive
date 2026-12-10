@@ -49,6 +49,14 @@
       }
     },
     {
+      "path": "pages/equipment/picker",
+      "style": {
+        "navigationBarTitleText": "选择球拍",
+        "navigationBarBackgroundColor": "#F4F7F5",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
       "path": "pages/milestones/index",
       "style": {
         "navigationBarTitleText": "我的里程碑",

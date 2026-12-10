@@ -177,7 +177,7 @@
             <view class="rk-check" :class="{ 'is-on': form.racketIds.includes(rk.id) }">
               <text v-if="form.racketIds.includes(rk.id)" class="rk-tick">✓</text>
             </view>
-            <image :src="getRacketSvg(rk.theme)" class="rk-svg" mode="aspectFit" />
+            <image :src="getRacketImage(rk)" class="rk-svg" mode="aspectFit" />
             <view class="rk-info">
               <text class="rk-name">{{ rk.name }}</text>
               <text v-if="rk.tension" class="rk-spec num">{{ rk.tension }}</text>
@@ -419,6 +419,7 @@ import {
   removeCategory
 } from '../../utils/store'
 import { UI_ICONS, CATEGORY_ICONS, getRacketSvg } from '../../utils/icons'
+import { getRacketImage } from '../../data/racketsCatalog.js'
 import { authState, requireAuth } from '../../utils/auth'
 import VenueMapSheet from '../../components/VenueMapSheet.vue'
 

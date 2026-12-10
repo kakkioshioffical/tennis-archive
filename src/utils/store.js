@@ -1,7 +1,8 @@
 import { reactive } from 'vue'
 import { authState, GUEST_UID } from './auth'
+import { getRacketByCatalogId } from '../data/racketsCatalog.js'
 
-export const APP_VERSION = '1.0.3.1'
+export const APP_VERSION = '1.0.4'
 export const LEGACY_STORAGE_KEY = 'TENNIS_ARCHIVE_STORE_V1'
 
 export function getStorageKeyForUser(uid = authState.currentUid) {
@@ -71,31 +72,42 @@ const DEFAULT_CATEGORIES = [
   { id: 'match', name: '比赛', iconKey: 'match', builtin: true }
 ]
 
+function buildDefaultRacket(id, catalogId, extra) {
+  const catalog = getRacketByCatalogId(catalogId) || {}
+  return {
+    id,
+    catalogId,
+    name: catalog.name || '',
+    brand: catalog.brand || '',
+    image: catalog.image || '',
+    headSize: catalog.headSize || '',
+    length: catalog.length || '',
+    weight: catalog.weight || '',
+    balance: catalog.balance || '',
+    swingweight: catalog.swingweight || '',
+    stiffness: catalog.stiffness || '',
+    beamWidth: catalog.beamWidth || '',
+    stringPattern: catalog.stringPattern || '',
+    powerLevel: catalog.powerLevel || '',
+    composition: catalog.composition || '',
+    theme: catalog.theme || 'blade',
+    ...extra
+  }
+}
+
 const DEFAULT_RACKETS = [
-  {
-    id: 'racket_clash_v3',
-    name: 'Wilson Clash 100L V3',
-    brand: 'Wilson',
-    theme: 'clash',
-    weight: '280g',
-    headSize: '100 sq.in',
+  buildDefaultRacket('racket_clash_v3', 'wb9816', {
     stringModel: 'Luxilon Element 125',
     tension: '51 / 49 lbs',
     stringDate: '2026-11-15',
     price: 1580
-  },
-  {
-    id: 'racket_puredrive_team',
-    name: 'Babolat Pure Drive Team',
-    brand: 'Babolat',
-    theme: 'puredrive',
-    weight: '285g',
-    headSize: '100 sq.in',
+  }),
+  buildDefaultRacket('racket_puredrive_team', 'ez10bb', {
     stringModel: 'Babolat RPM Blast 125',
     tension: '52 / 50 lbs',
     stringDate: '2026-10-28',
     price: 1490
-  }
+  })
 ]
 
 // Deterministic seed generator matching the screenshots:

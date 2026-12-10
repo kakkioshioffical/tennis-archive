@@ -13,19 +13,28 @@
     <view v-for="rk in racketListWithStats" :key="rk.id" class="ta-card rk-card" @tap="openEditor(rk)">
       <view class="rk-main">
         <view class="rk-art">
-          <image :src="getRacketSvg(rk.theme)" class="rk-img" mode="aspectFit" />
+          <image :src="getRacketImage(rk)" class="rk-img" mode="aspectFit" />
         </view>
 
         <view class="rk-body">
           <view class="rk-title-row">
-            <text class="rk-title">{{ rk.name }}</text>
+            <view class="rk-title-wrap">
+              <text v-if="rk.brand" class="rk-brand">{{ rk.brand }}</text>
+              <text class="rk-title">{{ rk.name }}</text>
+            </view>
             <text v-if="rk.hours >= 35" class="restring-tag">建议换线</text>
           </view>
 
           <view class="rk-specs">
-            <text v-if="rk.weight">{{ rk.weight }}</text>
-            <text v-if="rk.headSize"> · {{ rk.headSize }}</text>
-            <text v-if="rk.price"> · ¥{{ rk.price }}</text>
+            <text v-if="rk.headSize" class="spec-item">拍面 {{ rk.headSize }}</text>
+            <text v-if="rk.weight" class="spec-item">重量 {{ rk.weight }}</text>
+            <text v-if="rk.stringPattern" class="spec-item">线床 {{ rk.stringPattern }}</text>
+            <text v-if="rk.balance" class="spec-item">平衡 {{ rk.balance }}</text>
+            <text v-if="rk.swingweight" class="spec-item">挥重 {{ rk.swingweight }}</text>
+            <text v-if="rk.stiffness" class="spec-item">硬度RA {{ rk.stiffness }}</text>
+            <text v-if="rk.beamWidth" class="spec-item">拍框 {{ rk.beamWidth }}</text>
+            <text v-if="rk.composition" class="spec-item">材质 {{ rk.composition }}</text>
+            <text v-if="rk.price" class="spec-item">购入 ¥{{ rk.price }}</text>
           </view>
 
           <view class="rk-string-box">
@@ -56,7 +65,10 @@
     </view>
 
     <view class="bottom-dock fixed-within-phone">
-      <view class="ta-btn-primary dock-btn" @tap="openEditor(null)">＋ 添加新球拍</view>
+      <view class="dock-row">
+        <view class="ta-btn-ghost dock-btn-ghost" @tap="openEditor(null)">自定义录入</view>
+        <view class="ta-btn-primary dock-btn" @tap="goRacketPicker">＋ 添加新球拍</view>
+      </view>
     </view>
 
     <!-- Add / Edit Racket Sheet -->
@@ -135,6 +147,7 @@ import { onShow } from '@dcloudio/uni-app'
 import { requireAuth } from '../../utils/auth'
 import { store, getTodayStr, saveRacket, deleteRacket } from '../../utils/store'
 import { getRacketSvg } from '../../utils/icons'
+import { getRacketImage } from '../../data/racketsCatalog.js'
 
 onShow(() => {
   requireAuth()
@@ -151,10 +164,21 @@ const THEMES = [
 const showSheet = ref(false)
 const draft = reactive({
   id: '',
+  catalogId: '',
+  brand: '',
+  image: '',
   name: '',
   theme: 'blade',
   weight: '300g',
   headSize: '100 sq.in',
+  length: '',
+  balance: '',
+  swingweight: '',
+  stiffness: '',
+  beamWidth: '',
+  stringPattern: '',
+  powerLevel: '',
+  composition: '',
   stringModel: '',
   tension: '52 / 50 lbs',
   stringDate: getTodayStr(),
@@ -179,23 +203,49 @@ const racketListWithStats = computed(() => {
   })
 })
 
+function goRacketPicker() {
+  uni.navigateTo({ url: '/pages/equipment/picker' })
+}
+
 function openEditor(rk) {
   if (rk) {
     draft.id = rk.id
+    draft.catalogId = rk.catalogId || ''
+    draft.brand = rk.brand || ''
+    draft.image = rk.image || ''
     draft.name = rk.name
     draft.theme = rk.theme || 'clash'
     draft.weight = rk.weight || ''
     draft.headSize = rk.headSize || ''
+    draft.length = rk.length || ''
+    draft.balance = rk.balance || ''
+    draft.swingweight = rk.swingweight || ''
+    draft.stiffness = rk.stiffness || ''
+    draft.beamWidth = rk.beamWidth || ''
+    draft.stringPattern = rk.stringPattern || ''
+    draft.powerLevel = rk.powerLevel || ''
+    draft.composition = rk.composition || ''
     draft.stringModel = rk.stringModel || ''
     draft.tension = rk.tension || ''
     draft.stringDate = rk.stringDate || getTodayStr()
     draft.price = rk.price ? String(rk.price) : ''
   } else {
     draft.id = ''
+    draft.catalogId = ''
+    draft.brand = ''
+    draft.image = ''
     draft.name = ''
     draft.theme = 'blade'
     draft.weight = '285g'
     draft.headSize = '100 sq.in'
+    draft.length = ''
+    draft.balance = ''
+    draft.swingweight = ''
+    draft.stiffness = ''
+    draft.beamWidth = ''
+    draft.stringPattern = ''
+    draft.powerLevel = ''
+    draft.composition = ''
     draft.stringModel = 'Luxilon ALU Power 125'
     draft.tension = '52 / 50 lbs'
     draft.stringDate = getTodayStr()
@@ -211,10 +261,21 @@ function handleSave() {
   }
   saveRacket({
     id: draft.id || undefined,
+    catalogId: draft.catalogId,
+    brand: draft.brand,
+    image: draft.image,
     name: draft.name.trim(),
     theme: draft.theme,
     weight: draft.weight,
     headSize: draft.headSize,
+    length: draft.length,
+    balance: draft.balance,
+    swingweight: draft.swingweight,
+    stiffness: draft.stiffness,
+    beamWidth: draft.beamWidth,
+    stringPattern: draft.stringPattern,
+    powerLevel: draft.powerLevel,
+    composition: draft.composition,
     stringModel: draft.stringModel,
     tension: draft.tension,
     stringDate: draft.stringDate,
@@ -287,19 +348,20 @@ function handleDelete() {
 }
 
 .rk-art {
-  width: 130rpx;
-  height: 224rpx;
+  width: 132rpx;
+  height: 210rpx;
   border-radius: 22rpx;
-  background: #F3F8F5;
+  background: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
 }
 
 .rk-img {
-  width: 108rpx;
-  height: 196rpx;
+  width: 132rpx;
+  height: 210rpx;
 }
 
 .rk-body {
@@ -309,12 +371,29 @@ function handleDelete() {
 
 .rk-title-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12rpx;
 }
 
+.rk-title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.rk-brand {
+  display: inline-block;
+  font-size: 20rpx;
+  font-weight: 700;
+  color: #137347;
+  background: #E8F4EC;
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  margin-bottom: 6rpx;
+}
+
 .rk-title {
+  display: block;
   font-size: 31rpx;
   font-weight: 800;
   color: #15201A;
@@ -331,9 +410,16 @@ function handleDelete() {
 }
 
 .rk-specs {
-  margin-top: 6rpx;
-  font-size: 23rpx;
+  margin-top: 10rpx;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx 14rpx;
+}
+
+.spec-item {
+  font-size: 21rpx;
   color: #7D8A83;
+  line-height: 1.4;
 }
 
 .rk-string-box {
@@ -401,9 +487,29 @@ function handleDelete() {
   background: linear-gradient(180deg, rgba(244, 247, 245, 0) 0%, #F4F7F5 35%);
 }
 
+.dock-row {
+  display: flex;
+  gap: 18rpx;
+}
+
 .dock-btn {
+  flex: 1;
   height: 92rpx;
   font-size: 30rpx;
+}
+
+.dock-btn-ghost {
+  width: 220rpx;
+  height: 92rpx;
+  font-size: 28rpx;
+  border-radius: 99rpx;
+  background: #FFFFFF;
+  color: #137347;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2rpx solid #137347;
 }
 
 /* Sheet Form */
