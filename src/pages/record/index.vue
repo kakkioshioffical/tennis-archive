@@ -8,7 +8,7 @@
 
     <!-- Top Row: Date Picker Card + Reuse Last Session -->
     <view class="top-bar">
-      <picker mode="date" :value="form.date" @change="onDateChange" class="date-picker-flex">
+      <picker v-if="authState.isLoggedIn" mode="date" :value="form.date" @change="onDateChange" class="date-picker-flex">
         <view class="ta-card date-card">
           <view class="date-left">
             <image :src="UI_ICONS.calendarGreen" class="date-ico" mode="aspectFit" />
@@ -22,6 +22,20 @@
           <text class="row-arr">›</text>
         </view>
       </picker>
+      <view v-else class="date-picker-flex" @tap="onGuestTap">
+        <view class="ta-card date-card">
+          <view class="date-left">
+            <image :src="UI_ICONS.calendarGreen" class="date-ico" mode="aspectFit" />
+            <view>
+              <view class="date-title num">
+                {{ isToday ? '今天 ' : '' }}{{ formatMonthDayCN(form.date) }}（{{ getWeekdayLabel(form.date) }}）
+              </view>
+              <view class="date-sub">微信登录后开启上场记录</view>
+            </view>
+          </view>
+          <text class="row-arr">›</text>
+        </view>
+      </view>
 
       <view id="btn-reuse-last" class="reuse-btn" @tap="reuseLastSession">
         <image :src="UI_ICONS.reuseWhite" class="reuse-ico" mode="aspectFit" />
@@ -40,15 +54,15 @@
           v-for="h in [1, 2, 3]"
           :key="h"
           class="dur-pill num"
-          :class="{ 'is-active': !isCustomDuration && form.duration === h }"
+          :class="{ 'is-active': authState.isLoggedIn && !isCustomDuration && form.duration === h }"
           @tap="selectPresetDuration(h)"
         >
           {{ h }}小时
         </view>
         <view
           class="dur-pill num"
-          :class="{ 'is-active': isCustomDuration }"
-          @tap="showCustomDurationModal = true"
+          :class="{ 'is-active': authState.isLoggedIn && isCustomDuration }"
+          @tap="openCustomDuration"
         >
           {{ isCustomDuration ? form.duration + 'h' : '自定义' }}
         </view>
@@ -59,13 +73,13 @@
     <view v-if="!form.isExpenseOnly" class="ta-card meta-card">
       <view class="meta-col" @tap="openCaloriesEdit">
         <image :src="UI_ICONS.flameOrange" class="meta-ico" mode="aspectFit" />
-        <text class="meta-main num">{{ form.calories }}</text>
+        <text class="meta-main num">{{ authState.isLoggedIn ? form.calories : 0 }}</text>
         <text class="meta-sub">预计消耗 / 千卡</text>
       </view>
 
       <view class="meta-sep"></view>
 
-      <view class="meta-col" @tap="showVenueSheet = true">
+      <view class="meta-col" @tap="openVenueModal">
         <image :src="UI_ICONS.pinGreen" class="meta-ico" mode="aspectFit" />
         <text class="meta-main">地点</text>
         <text class="meta-sub" :class="{ 'is-filled': !!form.venue }">
@@ -75,7 +89,7 @@
 
       <view class="meta-sep"></view>
 
-      <view class="meta-col" @tap="showTypeSheet = true">
+      <view class="meta-col" @tap="openTypeModal">
         <image :src="UI_ICONS.ballYellow" class="meta-ico" mode="aspectFit" />
         <text class="meta-main">打球类型</text>
         <text class="meta-sub" :class="{ 'is-filled': !!form.playType }">
@@ -85,7 +99,7 @@
 
       <view class="meta-sep"></view>
 
-      <view class="meta-col" @tap="showSlotSheet = true">
+      <view class="meta-col" @tap="openSlotModal">
         <image :src="UI_ICONS.clockAmber" class="meta-ico" mode="aspectFit" />
         <text class="meta-main">时段</text>
         <text class="meta-sub" :class="{ 'is-filled': !!form.slot }">
@@ -124,7 +138,7 @@
           </view>
 
           <!-- Manage / Add Category -->
-          <view class="cat-item" @tap="showCategorySheet = true">
+          <view class="cat-item" @tap="openCategoryModal">
             <view class="cat-box is-add">
               <text class="plus-glyph">＋</text>
             </view>
@@ -179,7 +193,7 @@
     </view>
 
     <!-- Session Feeling & Notes Card -->
-    <view class="ta-card feel-card" @tap="showFeelSheet = true">
+    <view class="ta-card feel-card" @tap="openFeelModal">
       <view class="feel-left">
         <text class="feel-emoji">{{ currentMoodObj ? currentMoodObj.emoji : '😏' }}</text>
         <view class="feel-texts">
@@ -203,7 +217,7 @@
 
     <!-- Primary Save Button -->
     <view id="btn-save-session" class="ta-btn-primary save-btn" @tap="handleSave">
-      {{ editingId ? '保存修改' : (form.isExpenseOnly ? '保存支出记录' : '保存本场记录') }}
+      {{ !authState.isLoggedIn ? '微信登录后保存记录' : (editingId ? '保存修改' : (form.isExpenseOnly ? '保存支出记录' : '保存本场记录')) }}
     </view>
 
     <!-- ====== Bottom Sheets ====== -->
@@ -425,6 +439,7 @@ import {
   removeCategory
 } from '../../utils/store'
 import { UI_ICONS, CATEGORY_ICONS, getRacketSvg } from '../../utils/icons'
+import { authState, requireAuth } from '../../utils/auth'
 
 const sys = uni.getSystemInfoSync ? uni.getSystemInfoSync() : { statusBarHeight: 20 }
 const statusBarPx = Math.max(16, sys.statusBarHeight || 20)
@@ -479,6 +494,12 @@ function resetForm() {
 }
 
 onShow(() => {
+  if (!authState.isLoggedIn) {
+    resetForm()
+    form.racketIds = []
+    return
+  }
+
   // Cross-account racket isolation: drop IDs that no longer exist for this user
   form.racketIds = form.racketIds.filter((id) => store.rackets.some((r) => r.id === id))
   if (!form.racketIds.length && !editingId.value && store.rackets[0]) {
@@ -575,7 +596,42 @@ function onDateChange(e) {
   form.date = e.detail.value
 }
 
+function onGuestTap() {
+  requireAuth()
+}
+
+function openCustomDuration() {
+  if (!requireAuth()) return
+  showCustomDurationModal.value = true
+}
+
+function openVenueModal() {
+  if (!requireAuth()) return
+  showVenueSheet.value = true
+}
+
+function openTypeModal() {
+  if (!requireAuth()) return
+  showTypeSheet.value = true
+}
+
+function openSlotModal() {
+  if (!requireAuth()) return
+  showSlotSheet.value = true
+}
+
+function openCategoryModal() {
+  if (!requireAuth()) return
+  showCategorySheet.value = true
+}
+
+function openFeelModal() {
+  if (!requireAuth()) return
+  showFeelSheet.value = true
+}
+
 function selectPresetDuration(h) {
+  if (!requireAuth()) return
   form.duration = h
   if (!customCaloriesOverride.value) {
     form.calories = calcDefaultCalories(h, form.playType)
@@ -591,6 +647,7 @@ function applyCustomDuration(d) {
 }
 
 function openCaloriesEdit() {
+  if (!requireAuth()) return
   uni.showModal({
     title: '调整预计消耗（千卡）',
     editable: true,
@@ -632,6 +689,7 @@ function selectSlot(sl) {
 }
 
 function toggleExpenseOnlyMode() {
+  if (!requireAuth()) return
   form.isExpenseOnly = !form.isExpenseOnly
   uni.showToast({
     title: form.isExpenseOnly ? '已切换为单独记支出' : '已切换为上场记录',
@@ -640,6 +698,7 @@ function toggleExpenseOnlyMode() {
 }
 
 function openAmountModal(cat) {
+  if (!requireAuth()) return
   activeCategory.value = cat
   const cur = Number(form.expenses[cat.id] || 0)
   amountDraft.value = cur > 0 ? String(cur) : ''
@@ -696,6 +755,7 @@ function handleAddCategory() {
 }
 
 function toggleRacket(id) {
+  if (!requireAuth()) return
   const idx = form.racketIds.indexOf(id)
   if (idx >= 0) {
     form.racketIds.splice(idx, 1)
@@ -714,6 +774,7 @@ function toggleTechTag(tg) {
 }
 
 function reuseLastSession() {
+  if (!requireAuth()) return
   const last = store.sessions.find((s) => !s.isExpenseOnly)
   if (!last) {
     uni.showToast({ title: '暂无可沿用的历史场次', icon: 'none' })
@@ -731,10 +792,12 @@ function reuseLastSession() {
 }
 
 function goEquipment() {
+  if (!requireAuth()) return
   uni.navigateTo({ url: '/pages/equipment/index' })
 }
 
 function handleSave() {
+  if (!requireAuth()) return
   if (form.isExpenseOnly && totalAmount.value <= 0) {
     uni.showToast({ title: '请先输入至少一项支出金额', icon: 'none' })
     return

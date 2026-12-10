@@ -34,7 +34,13 @@
 
 <script setup>
 import { computed } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import { requireAuth } from '../../utils/auth'
 import { store } from '../../utils/store'
+
+onShow(() => {
+  requireAuth()
+})
 
 const badges = computed(() => {
   const playSessions = store.sessions.filter((s) => !s.isExpenseOnly)

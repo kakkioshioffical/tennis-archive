@@ -241,6 +241,8 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import { requireAuth } from '../../utils/auth'
 import {
   store,
   getTodayStr,
@@ -252,6 +254,10 @@ import {
 } from '../../utils/store'
 import { UI_ICONS } from '../../utils/icons'
 import SessionDetailSheet from '../../components/SessionDetailSheet.vue'
+
+onShow(() => {
+  requireAuth()
+})
 
 const sys = uni.getSystemInfoSync ? uni.getSystemInfoSync() : { statusBarHeight: 20 }
 const statusBarPx = Math.max(18, sys.statusBarHeight || 20)

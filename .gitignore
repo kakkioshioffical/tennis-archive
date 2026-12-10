@@ -26,3 +26,5 @@ dist/build/*
 *.sw?
 .aider*
 __pycache__/
+/project.config.json
+/project.private.config.json

@@ -126,3 +126,39 @@ export function logoutWeChat() {
   authState.user = null
   persistAuth()
 }
+
+let loginNavLock = false
+
+export function requireAuth(toastMsg = '请先登录微信账号') {
+  if (authState.isLoggedIn && authState.currentUid !== GUEST_UID) {
+    return true
+  }
+
+  if (typeof getCurrentPages === 'function') {
+    const pages = getCurrentPages()
+    const top = pages && pages.length ? pages[pages.length - 1] : null
+    if (top && top.route === 'pages/login/index') {
+      return false
+    }
+  }
+
+  if (loginNavLock) {
+    return false
+  }
+  loginNavLock = true
+
+  if (toastMsg) {
+    uni.showToast({ title: toastMsg, icon: 'none', duration: 1400 })
+  }
+
+  uni.navigateTo({
+    url: '/pages/login/index',
+    complete: () => {
+      setTimeout(() => {
+        loginNavLock = false
+      }, 450)
+    }
+  })
+
+  return false
+}

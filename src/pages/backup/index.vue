@@ -52,6 +52,8 @@
 
 <script setup>
 import { ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import { requireAuth } from '../../utils/auth'
 import {
   store,
   exportBackupJson,
@@ -59,6 +61,10 @@ import {
   resetToSeedData,
   clearAllSessions
 } from '../../utils/store'
+
+onShow(() => {
+  requireAuth()
+})
 
 const importText = ref('')
 

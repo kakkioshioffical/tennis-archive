@@ -16,27 +16,27 @@
             <text
               v-if="!authState.isLoggedIn"
               class="pf-auth-tag"
-              @tap.stop="showLoginSheet = true"
+              @tap.stop="goLoginPage"
             >微信登录</text>
             <text
               v-else
               class="pf-auth-tag"
-              @tap.stop="showLoginSheet = true"
+              @tap.stop="goLoginPage"
             >微信已登录</text>
             <text class="pf-name-arr">›</text>
           </view>
           <text class="pf-tip" @tap="onTapUserArea">
-            {{ authState.isLoggedIn ? '独立数据空间已隔离保护 · 轻触定制网球档案' : '未登录（游客演示数据）· 轻触授权微信开启独立档案' }}
+            {{ authState.isLoggedIn ? '独立数据空间已隔离保护 · 轻触定制网球档案' : '游客模式暂无数据 · 轻触跳转微信登录' }}
           </text>
 
           <view class="pf-badges">
-            <view class="persona-pill" @tap="showPersonaSheet = true">
+            <view class="persona-pill" @tap="onOpenPersona">
               <image :src="UI_ICONS.trophyGold" class="p-trophy" mode="aspectFit" />
-              <text>{{ currentPersona.title }}</text>
+              <text>{{ authState.isLoggedIn ? currentPersona.title : '登录后解锁网球人格' }}</text>
               <text class="p-arr">›</text>
             </view>
 
-            <view class="idcard-btn" @tap="showCardModal = true">
+            <view class="idcard-btn" @tap="onOpenCard">
               <image :src="UI_ICONS.idCardGreen" class="id-ico" mode="aspectFit" />
             </view>
           </view>
@@ -114,12 +114,12 @@
       <!-- More Section -->
       <view class="sec-h2">更多</view>
       <view class="ta-card more-card">
-        <view class="more-row" @tap="showLoginSheet = true">
+        <view class="more-row" @tap="goLoginPage">
           <view class="more-left">
             <image :src="UI_ICONS.idCardGreen" class="more-ico" mode="aspectFit" />
             <view>
               <view class="more-title">{{ authState.isLoggedIn ? ('当前账号：' + (authState.user?.nickname || store.profile.nickname)) : '微信授权登录' }}</view>
-              <view class="more-sub">{{ authState.isLoggedIn ? '独立本地存储已隔离 · 点击切换账号' : '当前为游客演示空间 · 登录后开启专属空白档案' }}</view>
+              <view class="more-sub">{{ authState.isLoggedIn ? '独立本地存储已隔离 · 点击切换账号' : '当前为游客受限模式（无数据）· 点击跳转微信登录' }}</view>
             </view>
           </view>
           <text class="more-arr">›</text>
@@ -322,7 +322,7 @@ import {
   getStorageKeyForUser,
   reloadStoreForUser
 } from '../../utils/store'
-import { authState, GUEST_UID, logoutWeChat } from '../../utils/auth'
+import { authState, GUEST_UID, logoutWeChat, requireAuth } from '../../utils/auth'
 import { PROFILE_TILE_ICONS, UI_ICONS } from '../../utils/icons'
 import WeChatLoginSheet from '../../components/WeChatLoginSheet.vue'
 
@@ -369,9 +369,23 @@ const summaryStats = computed(() => {
   return { count, hours: Math.round(hours * 10) / 10 }
 })
 
+function goLoginPage() {
+  uni.navigateTo({ url: '/pages/login/index' })
+}
+
+function onOpenPersona() {
+  if (!requireAuth()) return
+  showPersonaSheet.value = true
+}
+
+function onOpenCard() {
+  if (!requireAuth()) return
+  showCardModal.value = true
+}
+
 function onTapUserArea() {
   if (!authState.isLoggedIn) {
-    showLoginSheet.value = true
+    requireAuth()
   } else {
     openEditProfile()
   }
@@ -389,12 +403,13 @@ function handleLogout() {
       logoutWeChat()
       reloadStoreForUser(GUEST_UID)
       showSettingsSheet.value = false
-      uni.showToast({ title: '已退出微信登录', icon: 'none' })
+      uni.showToast({ title: '已退出登录，切回游客受限模式', icon: 'none' })
     }
   })
 }
 
 function openEditProfile() {
+  if (!requireAuth()) return
   draft.nickname = store.profile.nickname
   draft.startDate = store.profile.startDate
   draft.level = store.profile.level
@@ -421,6 +436,7 @@ function selectPersona(id) {
 }
 
 function openSettings() {
+  if (!requireAuth()) return
   weightDraft.value = String(store.profile.weightKg || 65)
   showSettingsSheet.value = true
 }
@@ -433,6 +449,7 @@ function saveSettings() {
 }
 
 function navTo(url) {
+  if (!requireAuth()) return
   uni.navigateTo({ url })
 }
 </script>

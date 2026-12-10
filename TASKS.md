@@ -1,126 +1,115 @@
-# 网球档案 v1.0.1 架构设计与任务拆解（TASKS.md）
+# 网球档案 v1.0.2 架构设计与任务拆解（TASKS.md）
 
-## 1. 需求概述与问题根因分析
+## 1. 需求目标与权限架构设计
 
-### 1.1 版本目标（v1.0.1）
-1. **新建 `1.0.1` 版本**：统一升级项目配置、小程序清单及应用内关于信息至 `v1.0.1`（`versionCode: 101`）。
-2. **接入微信登录**：在微信小程序端基于 `uni.login({ provider: 'weixin' })` + 微信官方推荐的「头像昵称填写能力」（`button[open-type="chooseAvatar"]` + `input[type="nickname"]`）完成微信身份登录，同时在 H5 预览端提供兼容登录调试体验，支持退出登录与多账号切换。
-3. **隔离用户数据**：将原本全局共享的单一存储键拆分为按用户 `uid` 独立命名空间的隔离存储（`TENNIS_ARCHIVE_USER_<uid>`）：
-   - 未登录状态（`uid = 'guest'`）：使用游客演示空间，供未登录浏览体验；
-   - 微信登录用户（`uid = 'wx_<hash>'`）：每个微信用户拥有独立物理隔离的 `profile`、`categories`、`rackets`、`sessions` 存储桶；新账号首次登录默认初始化为**空白个人网球档案（0 场记录）**，不同账号增删记录、装备、备份互不串号。
-4. **修复「记录支出时填写金额错位」Bug**：
-   - **根因定位**：`src/pages/record/index.vue` 的「记录支出」底部弹窗 `.ta-sheet` 带有 `transform: translateY(...)` 上滑入场动画，内部同时使用了 `<input type="digit" focus />`。在微信小程序真机与模拟器中，`transform` 容器内的原生 `<input>` 在动画尚未结束及软键盘顶起（`adjust-position`）瞬间计算原生输入框坐标，导致输入文字/光标漂浮错位；且 `.amt-input` 未设置匹配的 `line-height` 与 `min-height`，与左侧 `¥` 符号基线不一致。
-   - **架构修复方案**：移除该底部弹窗内的原生 `<input type="digit" focus />`，改为**纯视图等高基线对齐金额显示栏 + 内置九宫格数字输入键盘（`0-9`、`.`、退格 `⌫`、`清零`）+ 快捷金额胶囊**。彻底消除原生输入框在动画/键盘弹起时的层级与坐标错位问题，实现 0 延迟点击输入。
+### 1.1 版本核心需求（v1.0.2）
+1. **版本号升级至 `1.0.2`**：同步更新 `package.json`、`src/manifest.json`（`versionName: "1.0.2"`, `versionCode: "102"`）与 `src/utils/store.js`（`APP_VERSION = '1.0.2'`）。
+2. **游客模式无数据（Zero-Data Guest Mode）**：
+   - 未登录状态（`!authState.isLoggedIn` / `uid === 'guest'`）不再加载 93 场演示样本数据，也不再读取或持久化任何 `guest` / 旧版缓存数据；
+   - 游客浏览首页、记录页、个人中心时，所有统计指标（网球生活天数、累计场次/时长/投入、本月概览、球拍列表、往期动态）一律呈现纯净的 **`0` / `--` 空白态**；
+   - 存储层对游客开启底层写保护（`persistStore` 与全部增删改 API 在未登录时直接拒绝写入）。
+3. **游客操作统一跳转登录（Redirect-on-Action Guard）**：
+   - 新建独立全屏微信登录页 `/pages/login/index`（而非仅限个人中心底部弹窗），满足「跨页面操作直接跳转登录页」的交互体验；
+   - 封装统一权限守卫 `requireAuth()`：游客在首页、记录页、个人中心点击任何业务操作（打球日历、查看数据、日期选择、沿用上场、选时长、填支出、管分类、选/加球拍、写感受、保存记录、编辑资料、网球人格、名片、四大模块、数据备份、设置等）以及直达任何二级子页时，全部拦截并通过 `uni.navigateTo({ url: '/pages/login/index' })` 跳转到微信登录页；
+   - 登录页支持微信头像昵称授权登录与本机历史账号一键切换，登录成功后自动 `reloadStoreForUser` 并 `uni.navigateBack()` 返回原操作页面；同时保留「暂不登录，返回浏览」入口以符合微信小程序审核规范。
+4. **Git 仓库交付与本地防冲突**：
+   - `.gitignore` 忽略仓库根目录下的 `/project.config.json` 与 `/project.private.config.json`（不影响 `dist/build/mp-weixin/project.config.json`），避免覆盖用户本地微信开发者工具配置的 `miniprogramRoot` 与真实 `appid`；
+   - QA 验收全部通过后提交代码、创建 `v1.0.2` 标签并推送至 `origin/main`。
 
 ---
 
-## 2. 模块架构、文件路径与核心函数签名
+## 2. 涉及文件路径与核心函数签名
 
-### 2.1 版本清单文件
+### 2.1 版本与 Git 忽略配置
 - **文件路径**：
-  - `package.json`
-  - `src/manifest.json`
-- **变更定义**：
-  - `package.json` → `"version": "1.0.1"`
-  - `src/manifest.json` → `"versionName": "1.0.1"`, `"versionCode": "101"`
+  - `package.json`（`"version": "1.0.2"`）
+  - `src/manifest.json`（`"versionName": "1.0.2"`, `"versionCode": "102"`）
+  - `.gitignore`（新增 `/project.config.json`、`/project.private.config.json`）
 
-### 2.2 微信认证与会话模块（新增）
+### 2.2 认证与统一跳转守卫模块
 - **文件路径**：`src/utils/auth.js`
-- **存储键**：`TENNIS_ARCHIVE_AUTH_V1`（保存 `currentUid` 与本机已授权账号索引 `accounts`）
-- **数据结构与函数签名**：
+- **新增/更新函数签名**：
   ```javascript
-  // 响应式认证状态：{ isLoggedIn: boolean, currentUid: string, user: { uid, nickname, avatarUrl, wxCodeLast, lastLoginAt } | null, accounts: Array }
-  export const authState = reactive(...)
-
-  // 调用 uni.login({ provider: 'weixin' }) 获取微信登录凭证 code（H5 端优雅降级返回模拟凭证）
-  export function requestWeChatCode() -> Promise<string>
-
-  // 根据昵称（或指定 uid）生成确定性隔离用户 ID，避免同一用户重复登录产生碎片账号
-  export function deriveWeChatUid(nickname: string) -> string
-
-  // 执行微信登录：完成凭证校验、写入/更新账号索引并切换当前活跃 currentUid
-  export async function loginWithWeChat(payload: { nickname: string, avatarUrl?: string, uid?: string }) -> Promise<{ uid: string, nickname: string, avatarUrl: string, isNewUser: boolean }>
-
-  // 在已登录过的多个本地微信账号之间快速切换
-  export function switchWeChatAccount(uid: string) -> boolean
-
-  // 退出当前微信登录，切回游客模式（uid = 'guest'）
-  export function logoutWeChat() -> void
+  // 校验当前是否已登录微信：
+  // - 已登录：返回 true
+  // - 未登录（游客）：弹出轻提示（如 '请先登录微信账号'），防抖调用 uni.navigateTo({ url: '/pages/login/index' }) 跳转登录页，并返回 false
+  export function requireAuth(toastMsg?: string) -> boolean
   ```
 
-### 2.3 用户级数据隔离存储引擎（改造）
+### 2.3 状态存储与底层写保护引擎
 - **文件路径**：`src/utils/store.js`
-- **核心常量与函数签名**：
+- **新增/改造常量与函数签名**：
   ```javascript
-  export const APP_VERSION = '1.0.1'
+  export const APP_VERSION = '1.0.2'
 
-  // 根据 uid 返回物理隔离的本地存储 Key，例如 'TENNIS_ARCHIVE_USER_guest' 或 'TENNIS_ARCHIVE_USER_wx_a1b2c3'
-  export function getStorageKeyForUser(uid: string) -> string
+  // 生成纯净零数据的游客占位状态（sessions: [], rackets: [], startDate: '', level: '--', backhand: '--', hand: '--'）
+  export function createGuestEmptyState() -> Object
 
-  // 创建初始状态：guest 模式加载演示样本数据；已登录真实用户（withSeed = false）初始化为 0 场空白个人档案并同步微信昵称与头像
-  export function createDefaultState(options?: { withSeed?: boolean, nickname?: string, avatarUrl?: string }) -> Object
+  // 读取指定用户状态：当 uid === GUEST_UID 或未登录时，固定返回 createGuestEmptyState()，不读取任何历史缓存或演示数据
+  function readStateForUser(uid?: string, userMeta?: Object) -> Object
 
-  // 当微信登录、切换账号或退出登录时调用：将响应式 store 热切换到目标 uid 的隔离存储数据（无跨账号残留）
-  export function reloadStoreForUser(uid: string, userMeta?: { nickname?: string, avatarUrl?: string }) -> void
+  // 持久化保护：当 !authState.isLoggedIn || authState.currentUid === GUEST_UID 时直接 return，禁止游客落盘任何数据
+  export function persistStore() -> void
 
-  // 可选辅助：将旧版 v1.0.0 单一存储或游客数据一键导入当前登录账号（仅在用户主动触发时执行）
-  export function migrateLegacyDataToCurrentUser() -> number
+  // 计算球龄天数：未登录或 startDate 为空时返回 0
+  export function getDaysSinceStart() -> number
+
+  // 所有写操作（addOrUpdateSession / deleteSessionById / addCustomCategory / removeCategory / saveRacket / deleteRacket / updateProfile / importBackupJson / resetToSeedData / clearAllSessions）在 !authState.isLoggedIn 时均拒绝执行
   ```
 
-### 2.4 微信登录授权弹窗组件（新增）
-- **文件路径**：`src/components/WeChatLoginSheet.vue`
-- **组件 Props / Emits / 核心方法**：
-  - `props`: `{ visible: Boolean }`
-  - `emits`: `['close', 'success']`
-  - `onChooseAvatar(e)`: 接收微信小程序 `button[open-type="chooseAvatar"]` 返回的微信头像临时/本地路径
-  - `onNicknameBlur(e)`: 兼容接收微信小程序 `input[type="nickname"]` 自动填充的微信昵称
-  - `handleWeChatLogin()`: 调用 `loginWithWeChat` + `reloadStoreForUser`，完成登录与数据空间切换
-  - `handleQuickSwitch(account)`: 一键切换到本机已登录过的其他微信账号（方便验证多用户数据隔离）
+### 2.4 独立微信登录页面与路由注册
+- **文件路径**：
+  - `src/pages/login/index.vue`（新增）
+  - `src/pages.json`（在 `pages` 数组中注册 `pages/login/index`，`navigationStyle: "custom"`）
+- **页面核心方法签名**：
+  ```javascript
+  function onChooseAvatar(e: Event) -> void
+  function onNicknameBlur(e: Event) -> void
+  async function handleLoginSubmit() -> Promise<void> // 登录成功 -> reloadStoreForUser -> navigateBack / switchTab
+  function handleQuickAccountLogin(acc: Object) -> void // 历史已登录账号一键登录并返回
+  function handleBackToBrowse() -> void // 暂不登录返回上一页或首页
+  ```
 
-### 2.5 个人中心页登录与版本信息接入（改造）
-- **文件路径**：`src/pages/profile/index.vue`
-- **核心交互与方法签名**：
-  - 顶部头像区：未登录显示 **「点击微信登录」** 徽章，点击打开 `<WeChatLoginSheet>`；已登录展示微信头像、微信昵称及 **「微信已登录」** 状态标签。
-  - 「设置」弹窗与「更多」卡片：展示 **`网球档案 v1.0.1`**、当前数据空间标识（`游客演示空间` / `独立加密空间: <nickname>`），以及 **「切换账号 / 退出微信登录」** 按钮（`handleLogout()`）。
-
-### 2.6 记录页支出金额错位修复（改造）
-- **文件路径**：`src/pages/record/index.vue`
-- **核心改动与函数签名**：
-  - 移除「记录支出」弹窗内的 `<input v-model="amountDraft" type="digit" ... focus />`。
-  - 替换为 `.amt-display-bar`（纯 `<view>` + `<text>` Flex 居中对齐展示 `¥`、金额数字与闪烁光标指示条）+ `.num-keypad`（内置 `1-9`、`.`、`0`、`⌫` 数字键盘与 `清零` 按钮），保留原有快捷金额胶囊。
-  - 新增键盘输入处理函数：
-    ```javascript
-    // 处理内置数字键盘按键：支持 '0'-'9'、'.'（最多保留 2 位小数，上限 999999）、'del' 退格、'clear' 清零
-    function onKeypadPress(key: string) -> void
-    ```
+### 2.5 三大 Tab 页与六个二级页游客权限拦截
+- **文件路径**：
+  - `src/pages/index/index.vue`（游客 `0 天 / 0 场` 空态展示；`onOpenCalendar()`、`goStats()`、`goHistory()`、`goRecord()`、`onTapMonthly()` 全部接入 `requireAuth()`）
+  - `src/pages/record/index.vue`（日期选择器对游客禁用原生 picker 改为触发 `requireAuth()`；`reuseLastSession()`、`selectPresetDuration()`、`openCustomDuration()`、`openCaloriesEdit()`、地点/类型/时段面板触发、`toggleExpenseOnlyMode()`、`openAmountModal()`、分类管理触发、`toggleRacket()`、`goEquipment()`、感受面板触发、`handleSave()` 全部接入 `requireAuth()`）
+  - `src/pages/profile/index.vue`（游客态隐藏/置空个人球龄与技术参数为 `--`；点击头像昵称、微信登录按钮、属性栏、网球人格、球员名片、四大网球模块、数据备份、设置等操作在游客态全部跳转 `/pages/login/index`；已登录态下退出登录后自动调用 `reloadStoreForUser(GUEST_UID)` 清空界面回零数据态）
+  - 二级页面路由兜底守卫（`onShow` 调用 `requireAuth()`）：
+    - `src/pages/stats/index.vue`
+    - `src/pages/history/index.vue`
+    - `src/pages/equipment/index.vue`
+    - `src/pages/milestones/index.vue`
+    - `src/pages/review/index.vue`
+    - `src/pages/backup/index.vue`
 
 ---
 
-## 3. 任务拆解（严格每次派发 1 个 Aider 子任务）
+## 3. 原子任务拆解（严格每次派发 1 个 Aider 任务）
 
-- **Task 1 [已完成 & QA 通过]**：升级 `package.json` 与 `src/manifest.json` 版本号至 `1.0.1`（`versionCode: "101"`）。
-- **Task 2 [已完成 & QA 通过]**：通过 Aider 创建 `src/utils/auth.js`，实现微信登录 `uni.login` 凭证获取、确定性 `uid` 派生、账号注册表持久化、账号切换与退出登录。
-- **Task 3 [已完成 & QA 通过]**：通过 Aider 改造 `src/utils/store.js`，实现按 `uid` 隔离读写 `TENNIS_ARCHIVE_USER_<uid>`、新微信用户默认空白档案初始化、`reloadStoreForUser` 响应式热切换，以及 `APP_VERSION = '1.0.1'`。
-- **Task 4 [已完成 & QA 通过]**：通过 Aider 创建 `src/components/WeChatLoginSheet.vue`（含 QA 打回重修 `authState.user` 读取与 `.ta-mask` 层级），实现微信小程序原生头像昵称授权登录弹窗、H5 兼容登录与多账号快捷切换列表。
-- **Task 5 [已完成 & QA 通过]**：通过 Aider 改造 `src/pages/profile/index.vue`（含 QA 打回重修退出确认框层级），接入 `<WeChatLoginSheet>`、微信头像展示、登录/切号/退出登录交互及 `v1.0.1` 版本状态展示。
-- **Task 6 [已完成 & QA 通过]**：通过 Aider 改造 `src/pages/record/index.vue`，移除支出弹窗内导致错位的原生 `<input type="digit" focus>`，实现基线严格对齐（实测垂直中心偏差 `0 px`）的金额显示栏与 `onKeypadPress` 内置数字键盘。
-- **Task 7 [已完成 & QA 通过]**：执行 `npm run build:mp-weixin`、全量 12 个 WXML/WXSS/JSON 静态语法扫描及 H5 浏览器端到端多账号隔离与记账回归验收。
+- **Task 1 [已完成 & QA 通过]**：升级 `package.json` 与 `src/manifest.json` 至 `1.0.2`（`versionCode: "102"`），并在 `.gitignore` 忽略根目录 `/project.config.json` 与 `/project.private.config.json`。
+- **Task 2 [已完成 & QA 通过]**：改造 `src/utils/auth.js`，新增带防连点导航锁的 `requireAuth(toastMsg)` 统一跳转登录守卫。
+- **Task 3 [已完成 & QA 通过]**：改造 `src/utils/store.js`，升级 `APP_VERSION = '1.0.2'`，实现 `createGuestEmptyState()` 游客零数据态、`getDaysSinceStart()` 游客归零及全量写接口未登录拦截。
+- **Task 4 [已完成 & QA 通过]**：新建独立微信登录页 `src/pages/login/index.vue`（含防重定向死循环返回守卫）并注册到 `src/pages.json`。
+- **Task 5 [已完成 & QA 通过]**：改造首页 `src/pages/index/index.vue`，实现游客零数据引导文案并对首页所有点击操作接入 `requireAuth()` 跳转登录。
+- **Task 6 [已完成 & QA 通过]**：改造记录页 `src/pages/record/index.vue`，对日期、沿用上场、时长、四维信息、支出、球拍、感受及保存按钮全量接入 `requireAuth()` 游客拦截跳转登录。
+- **Task 7 [已完成 & QA 通过]**：改造个人中心 `src/pages/profile/index.vue` 及 6 个二级子页（`stats` / `history` / `equipment` / `milestones` / `review` / `backup`），实现游客零数据展示、全操作跳转 `/pages/login/index` 及二级页 `onShow` 登录守卫。
+- **Task 8 [已完成 & QA 通过]**：执行 `npm run build:mp-weixin`、全部 13 个 WXML/WXSS/JSON 静态语法扫描、H5 浏览器自动化验收（游客零数据 + 跨页点击跳转登录 + 登录后读写隔离 + 退出后清零），提交并打 `v1.0.2` Tag 推送到 GitHub。
 
 ---
 
 ## 4. QA 验收标准（Acceptance Criteria）
 
-1. **版本一致性**：`package.json`、`src/manifest.json`、备份导出 JSON `version` 字段及「我的 → 设置」页面均准确显示 `1.0.1`。
-2. **微信登录可用性**：
-   - 未登录状态下在「我的」页点击登录可弹出微信授权登录面板；
-   - 小程序端支持 `chooseAvatar` 与 `type="nickname"` 并调用 `uni.login`，H5 端可直接输入微信昵称完成登录；
-   - 登录后头像与昵称实时更新，支持随时退出登录或切换其他账号。
-3. **多用户数据严格隔离**：
-   - 未登录游客模式下显示默认 93 场演示数据；
-   - 登录新微信账号 `用户A` 后，数据空间自动切换为 `0 场 / 0 小时 / ¥0` 的全新个人档案；
-   - 在 `用户A` 下新增 1 场网球记录（如花费 `¥260`），再登录新微信账号 `用户B`，`用户B` 仍为 `0 场`，看不到 `用户A` 的任何记录；
-   - 切回 `用户A` 时，刚才记录的 `¥260` 场次完好保留；退出登录回到游客模式时，93 场演示数据完好无损。
-4. **支出金额零错位**：
-   - 在「记录」页点击任意本场支出分类（如「场地」），弹出的金额面板中 `¥` 符号、金额数字与清零按钮在同一水平中线严格对齐，无任何文字偏移、悬浮或软键盘顶飞现象；
-   - 内置数字键盘（含数字、小数点、退格、清零）与快捷金额胶囊均可准确修改金额并同步更新「本场合计」。
-5. **编译零报错**：`npm run build:mp-weixin` 编译退出码为 `0`，所有生成的 `.wxml`、`.wxss`、`.json` 通过语法校验，可直接导入微信开发者工具运行。
+1. **版本准确**：`package.json`、`src/manifest.json`、`APP_VERSION` 及登录后「设置」页均显示 `v1.0.2`。
+2. **游客严格零数据**：
+   - 未登录状态下（含首次打开及已登录账号退出登录后），首页显示 `0 天`、累计 `0 场 / 0 小时 / ¥0`、无最近动态记录、本月概览 `0 场 / 0 小时 / ¥0`；
+   - 记录页无预选球拍、支出全为 `¥0`；
+   - 我的页显示 `未登录`，开始打球时间/水平/单双反/惯用手均为 `--`。
+3. **游客任意操作均跳转登录页**：
+   - 游客在首页点击「打球日历」「查看我的网球数据」「查看全部」「去登录/记录一场」「本月概览」均跳转至 `/pages/login/index`；
+   - 游客在记录页点击日期、沿用上场、时长、卡路里/地点/打球类型/时段、任意支出项、添加分类、添加球拍、本场感受、保存记录均跳转至 `/pages/login/index`；
+   - 游客在我的页点击头像昵称、属性栏、网球人格、名片、往期记录/我的装备/我的里程碑/成长回顾、数据与备份、设置均跳转至 `/pages/login/index`。
+4. **登录后恢复完整能力且数据隔离**：
+   - 在 `/pages/login/index` 完成微信登录后自动返回并解锁全部记录、装备、统计与备份功能；
+   - 不同登录账号数据严格按 `TENNIS_ARCHIVE_USER_<uid>` 隔离；退出登录后页面立即归零回到受限游客态。
+5. **构建与 Git 交付**：`npm run build:mp-weixin` 零报错，所有 `.wxml`/`.wxss`/`.json` 校验通过，成功推送到 `kakkioshioffical/tennis-archive` 远端仓库并打上 `v1.0.2` 标签。

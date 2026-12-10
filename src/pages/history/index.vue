@@ -75,6 +75,8 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import { requireAuth } from '../../utils/auth'
 import {
   store,
   formatMonthDayCN,
@@ -83,6 +85,10 @@ import {
   formatMoney
 } from '../../utils/store'
 import SessionDetailSheet from '../../components/SessionDetailSheet.vue'
+
+onShow(() => {
+  requireAuth()
+})
 
 const FILTERS = ['全部', '对拉练习', '双打比赛', '单打比赛', '教练私教', '团练畅打', '发球机练习', '单独支出']
 const keyword = ref('')

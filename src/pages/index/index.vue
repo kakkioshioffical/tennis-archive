@@ -11,7 +11,7 @@
           <view class="hero-right-col">
             <text class="hero-slogan">每一次上场</text>
             <text class="hero-slogan">都是更好的自己</text>
-            <view id="btn-open-calendar" class="calendar-pill" @tap="showCalendar = true">
+            <view id="btn-open-calendar" class="calendar-pill" @tap="onOpenCalendar">
               <image :src="UI_ICONS.calendarWhite" class="pill-cal-ico" mode="aspectFit" />
               <text>打球日历</text>
               <text class="pill-arrow">›</text>
@@ -25,7 +25,7 @@
             <text class="life-days num">{{ daysCount }}</text>
             <text class="life-days-unit">天</text>
           </view>
-          <view class="life-since num">从 {{ formatDotDate(store.profile.startDate) }} 开始</view>
+          <view class="life-since num">{{ authState.isLoggedIn && store.profile.startDate ? ('从 ' + formatDotDate(store.profile.startDate) + ' 开始') : '微信登录后开启你的专属网球生活' }}</view>
         </view>
       </view>
     </view>
@@ -127,8 +127,8 @@
       </view>
 
       <view v-else class="ta-card empty-card" @tap="goRecord">
-        <text class="empty-txt">还没有上场记录，点击记录你的第一场网球吧</text>
-        <view class="ta-btn-primary empty-btn">+ 记录一场</view>
+        <text class="empty-txt">{{ authState.isLoggedIn ? '还没有上场记录，点击记录你的第一场网球吧' : '游客模式暂无数据，微信登录后开启专属网球档案' }}</text>
+        <view class="ta-btn-primary empty-btn">{{ authState.isLoggedIn ? '+ 记录一场' : '去微信登录' }}</view>
       </view>
 
       <!-- Monthly Overview -->
@@ -140,7 +140,7 @@
         </view>
       </view>
 
-      <view class="month-card" @tap="showCalendar = true">
+      <view class="month-card" @tap="onOpenCalendar">
         <!-- 3 Mini Bar Sparklines matching IMG_0802 -->
         <view class="spark-grid">
           <view class="spark-group">
@@ -247,6 +247,7 @@ import {
   formatMoney,
   getTodayStr
 } from '../../utils/store'
+import { authState, requireAuth } from '../../utils/auth'
 import { WORDMARK_PLAY_TENNIS, UI_ICONS } from '../../utils/icons'
 import CalendarSheet from '../../components/CalendarSheet.vue'
 import SessionDetailSheet from '../../components/SessionDetailSheet.vue'
@@ -338,6 +339,16 @@ const currentMonthInfo = computed(() => {
 })
 
 const sparkBars = computed(() => {
+  // Guest mode or empty month: flat low baseline, no fake highs
+  if (!authState.isLoggedIn) {
+    const flat = [22, 22, 22, 22, 22, 22]
+    return { sessions: flat, hours: flat, cost: flat }
+  }
+  const info = currentMonthInfo.value
+  if (info.count === 0 && info.cost === 0) {
+    const flat = [22, 22, 22, 22, 22, 22]
+    return { sessions: flat, hours: flat, cost: flat }
+  }
   // Decorative + data-driven 6-capsule sparklines styled like IMG_0802
   const norm = (arr, minH, maxH, fallback) => {
     const total = arr.reduce((a, b) => a + b, 0)
@@ -355,15 +366,23 @@ const sparkBars = computed(() => {
   }
 })
 
+function onOpenCalendar() {
+  if (!requireAuth()) return
+  showCalendar.value = true
+}
+
 function goStats() {
+  if (!requireAuth()) return
   uni.navigateTo({ url: '/pages/stats/index' })
 }
 
 function goHistory() {
+  if (!requireAuth()) return
   uni.navigateTo({ url: '/pages/history/index' })
 }
 
 function goRecord() {
+  if (!requireAuth()) return
   uni.switchTab({ url: '/pages/record/index' })
 }
 

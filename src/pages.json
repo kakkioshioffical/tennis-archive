@@ -71,6 +71,14 @@
         "navigationBarBackgroundColor": "#F4F7F5",
         "navigationBarTextStyle": "black"
       }
+    },
+    {
+      "path": "pages/login/index",
+      "style": {
+        "navigationBarTitleText": "微信登录",
+        "navigationStyle": "custom",
+        "navigationBarTextStyle": "white"
+      }
     }
   ],
   "globalStyle": {

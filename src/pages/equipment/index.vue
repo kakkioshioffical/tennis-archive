@@ -131,8 +131,14 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import { requireAuth } from '../../utils/auth'
 import { store, getTodayStr, saveRacket, deleteRacket } from '../../utils/store'
 import { getRacketSvg } from '../../utils/icons'
+
+onShow(() => {
+  requireAuth()
+})
 
 const THEMES = [
   { key: 'clash', label: '红黑古铜' },

@@ -1,7 +1,7 @@
 import { reactive } from 'vue'
 import { authState, GUEST_UID } from './auth'
 
-export const APP_VERSION = '1.0.1'
+export const APP_VERSION = '1.0.2'
 export const LEGACY_STORAGE_KEY = 'TENNIS_ARCHIVE_STORE_V1'
 
 export function getStorageKeyForUser(uid = authState.currentUid) {
@@ -272,7 +272,30 @@ export function createDefaultState({ withSeed = true, nickname = '', avatarUrl =
   }
 }
 
+export function createGuestEmptyState() {
+  return {
+    profile: {
+      nickname: '未登录',
+      avatarUrl: '/static/images/avatar-ball.jpg',
+      startDate: '',
+      level: '--',
+      backhand: '--',
+      hand: '--',
+      weightKg: 65,
+      personalityId: 'all_court',
+      motto: '微信登录后开启你的专属网球档案'
+    },
+    categories: JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)),
+    rackets: [],
+    sessions: [],
+    editingSessionId: null
+  }
+}
+
 function readStateForUser(uid = authState.currentUid, userMeta = {}) {
+  if (!uid || uid === GUEST_UID) {
+    return createGuestEmptyState()
+  }
   const storageKey = getStorageKeyForUser(uid)
   try {
     const raw = uni.getStorageSync(storageKey)
@@ -293,31 +316,8 @@ function readStateForUser(uid = authState.currentUid, userMeta = {}) {
     console.warn('Failed to read local tennis archive store:', e)
   }
 
-  // Legacy guest data compatibility
-  if (uid === GUEST_UID) {
-    try {
-      const legacyRaw = uni.getStorageSync(LEGACY_STORAGE_KEY)
-      if (legacyRaw) {
-        const parsed = typeof legacyRaw === 'string' ? JSON.parse(legacyRaw) : legacyRaw
-        if (parsed && parsed.profile && Array.isArray(parsed.sessions)) {
-          const migrated = {
-            ...createDefaultState({ withSeed: true }),
-            ...parsed,
-            editingSessionId: null
-          }
-          try {
-            uni.setStorageSync(storageKey, JSON.stringify(migrated))
-          } catch (e) {}
-          return migrated
-        }
-      }
-    } catch (e) {
-      console.warn('Failed to read legacy tennis archive store:', e)
-    }
-  }
-
   const fresh = createDefaultState({
-    withSeed: uid === GUEST_UID,
+    withSeed: false,
     nickname: userMeta.nickname,
     avatarUrl: userMeta.avatarUrl
   })
@@ -330,6 +330,7 @@ function readStateForUser(uid = authState.currentUid, userMeta = {}) {
 export const store = reactive(readStateForUser(authState.currentUid, authState.user || {}))
 
 export function persistStore() {
+  if (!authState.isLoggedIn || !authState.currentUid || authState.currentUid === GUEST_UID) return
   try {
     const payload = {
       profile: store.profile,
@@ -413,7 +414,8 @@ export function formatMonthDayCN(dateStr) {
 }
 
 export function formatDotDate(dateStr) {
-  return (dateStr || '').replace(/-/g, '.')
+  if (!dateStr) return '--'
+  return dateStr.replace(/-/g, '.')
 }
 
 export function formatMoney(val) {
@@ -432,6 +434,7 @@ export function formatDurationVerbose(hours) {
 }
 
 export function getDaysSinceStart() {
+  if (!authState.isLoggedIn || authState.currentUid === GUEST_UID || !store.profile.startDate) return 0
   const start = parseLocalDate(store.profile.startDate)
   const today = parseLocalDate(getTodayStr())
   const diff = Math.floor((today.getTime() - start.getTime()) / 86400000) + 1
@@ -440,6 +443,7 @@ export function getDaysSinceStart() {
 
 // ====== CRUD Actions ======
 export function addOrUpdateSession(sessionInput) {
+  if (!authState.isLoggedIn || authState.currentUid === GUEST_UID) return null
   const totalCost = Object.values(sessionInput.expenses || {}).reduce((a, b) => a + Number(b || 0), 0)
   const record = {
     ...sessionInput,
@@ -460,6 +464,7 @@ export function addOrUpdateSession(sessionInput) {
 }
 
 export function deleteSessionById(id) {
+  if (!authState.isLoggedIn || authState.currentUid === GUEST_UID) return null
   const idx = store.sessions.findIndex((s) => s.id === id)
   if (idx >= 0) {
     store.sessions.splice(idx, 1)
@@ -468,6 +473,7 @@ export function deleteSessionById(id) {
 }
 
 export function addCustomCategory(name, iconKey = 'other') {
+  if (!authState.isLoggedIn || authState.currentUid === GUEST_UID) return null
   const clean = (name || '').trim()
   if (!clean) return null
   const cat = {
@@ -482,6 +488,7 @@ export function addCustomCategory(name, iconKey = 'other') {
 }
 
 export function removeCategory(id) {
+  if (!authState.isLoggedIn || authState.currentUid === GUEST_UID) return null
   const idx = store.categories.findIndex((c) => c.id === id && !c.builtin)
   if (idx >= 0) {
     store.categories.splice(idx, 1)
@@ -490,6 +497,7 @@ export function removeCategory(id) {
 }
 
 export function saveRacket(racketInput) {
+  if (!authState.isLoggedIn || authState.currentUid === GUEST_UID) return null
   const item = {
     ...racketInput,
     id: racketInput.id || 'racket_' + Date.now()
@@ -505,6 +513,7 @@ export function saveRacket(racketInput) {
 }
 
 export function deleteRacket(id) {
+  if (!authState.isLoggedIn || authState.currentUid === GUEST_UID) return null
   const idx = store.rackets.findIndex((r) => r.id === id)
   if (idx >= 0) {
     store.rackets.splice(idx, 1)
@@ -513,6 +522,7 @@ export function deleteRacket(id) {
 }
 
 export function updateProfile(patch) {
+  if (!authState.isLoggedIn || authState.currentUid === GUEST_UID) return null
   Object.assign(store.profile, patch)
   persistStore()
 }
@@ -537,6 +547,9 @@ export function exportBackupJson() {
 }
 
 export function importBackupJson(rawText) {
+  if (!authState.isLoggedIn || authState.currentUid === GUEST_UID) {
+    throw new Error('请先登录微信账号')
+  }
   const parsed = JSON.parse(rawText)
   const payload = parsed.data || parsed
   if (!payload || !Array.isArray(payload.sessions)) {
@@ -554,6 +567,7 @@ export function importBackupJson(rawText) {
 }
 
 export function resetToSeedData() {
+  if (!authState.isLoggedIn || authState.currentUid === GUEST_UID) return null
   const fresh = createDefaultState()
   store.profile = fresh.profile
   store.categories = fresh.categories
@@ -563,6 +577,7 @@ export function resetToSeedData() {
 }
 
 export function clearAllSessions() {
+  if (!authState.isLoggedIn || authState.currentUid === GUEST_UID) return null
   store.sessions = []
   persistStore()
 }

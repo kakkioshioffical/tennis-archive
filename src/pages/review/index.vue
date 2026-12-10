@@ -74,7 +74,13 @@
 
 <script setup>
 import { computed } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import { requireAuth } from '../../utils/auth'
 import { store, getDaysSinceStart, formatMoney } from '../../utils/store'
+
+onShow(() => {
+  requireAuth()
+})
 
 const playSessions = computed(() => store.sessions.filter((s) => !s.isExpenseOnly))
 
