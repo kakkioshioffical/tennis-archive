@@ -24,15 +24,14 @@ def is_valid_phone(phone: str) -> bool:
     return PHONE_PATTERN.fullmatch(phone) is not None
 
 
-def run_tests() -> None:
-    """Run assertion-based tests for :func:`is_valid_phone`."""
-    valid_numbers = [
-        '13800138000',
-        '15912345678',
-        '18688889999',
-        '19900001111',
-    ]
-    invalid_inputs: list[Any] = [
+VALID_NUMBERS: list[str] = [
+    '13800138000',
+    '15912345678',
+    '18688889999',
+    '19900001111',
+]
+
+INVALID_INPUTS: list[Any] = [
         '10012345678',      # second digit out of range
         '11112345678',      # second digit out of range
         '12345678901',      # second digit out of range
@@ -47,18 +46,30 @@ def run_tests() -> None:
         '1380013800０',     # full-width digit (regression)
         None,               # None input
         13800138000,        # integer input
-    ]
+]
 
-    for number in valid_numbers:
+
+def test_valid_phone_numbers() -> None:
+    """Assert that all known-good phone numbers are accepted."""
+    for number in VALID_NUMBERS:
         assert is_valid_phone(number) is True, f'expected valid: {number!r}'
 
-    for value in invalid_inputs:
+
+def test_invalid_phone_inputs() -> None:
+    """Assert that all malformed or non-string inputs are rejected."""
+    for value in INVALID_INPUTS:
         assert is_valid_phone(value) is False, f'expected invalid: {value!r}'
 
-    total = len(valid_numbers) + len(invalid_inputs)
+
+def run_tests() -> None:
+    """Run assertion-based tests for :func:`is_valid_phone`."""
+    test_valid_phone_numbers()
+    test_invalid_phone_inputs()
+
+    total = len(VALID_NUMBERS) + len(INVALID_INPUTS)
     print(
-        f'验收通过：{len(valid_numbers)} 个合法号码与 '
-        f'{len(invalid_inputs)} 个非法输入，共 {total} 项断言全部通过。'
+        f'验收通过：{len(VALID_NUMBERS)} 个合法号码与 '
+        f'{len(INVALID_INPUTS)} 个非法输入，共 {total} 项断言全部通过。'
     )
 
 

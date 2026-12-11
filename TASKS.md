@@ -1,49 +1,51 @@
-# 网球档案小程序：修复「打了多久」网球标尺滑块滑动不顺畅 Bug 架构设计与任务拆解
+# 项目测试运行与修复：架构设计与任务拆解
 
-> 需求目标：彻底修复「记录」页「打了多久」网球标尺滑块在微信小程序与移动端滑动卡顿、跳动、与页面纵向滚动冲突的问题，实现 60fps 跟手顺滑拖动 + 15 分钟刻度磁吸对齐，完成后推送至 Git 仓库。
-
----
-
-## 一、问题根因与修复方案
-
-### 1.1 问题根因（为什么原滑块不顺畅）
-1. **原生 `<slider>` 受控回写冲突**：原实现将 `:value="durationMinutes"` 与 `@changing` 绑定在同一状态上，在微信小程序双线程架构下，每次 `@changing` 触发 JS 修改 `durationMinutes` 又回写原生 `<slider>`，造成明显的卡顿与回弹抖动。
-2. **原生 `<slider>` 轨道边距偏移**：微信小程序原生 `<slider>` 内置默认左右外边距，与视觉标尺 `.td-ruler-visual` 左右边界不对齐，导致手指位置与网球视觉位置偏差。
-3. **纵向滚动手势抢占**：未对标尺区域做 `@touchmove.stop.prevent`（`catchtouchmove`）拦截，手指微斜滑动时会被页面上下滚动抢占导致断触。
-
-### 1.2 60fps 跟手滑块修复方案（`src/pages/record/index.vue`）
-移除不稳定的透明原生 `<slider>`，改为基于 `.td-ruler-wrap` 的**纯触控/鼠标精准标尺控制器**：
-1. **零延迟跟手位移 + 松手磁吸对齐**：
-   - `touchstart`（及 H5 `mousedown`）：通过 `uni.createSelectorQuery()` 获取 `.td-ruler-visual` 的精确 `{ left, width }`（仅在按下时测量一次并缓存），立即将手指点击位置换算为连续百分比 `dragPercent`（0% ~ 100%），支持点哪跳哪；
-   - `touchmove`（绑定 `@touchmove.stop.prevent`，小程序编译为 `catchtouchmove` 彻底杜绝页面滚动抢占）：实时更新连续百分比 `dragPercent`，让网球图标像素级丝滑紧跟手指移动，无台阶卡顿；同时仅在跨过 15 分钟刻度时才更新 `durationMinutes` 与 `syncDurationAndSlot()`，大幅减少无效重渲染；
-   - `touchend / touchcancel`：结束拖动并开启短过渡（`transition: left 0.14s ease-out`），让网球优雅磁吸回正到最近的 15 分钟刻度线；
-   - 拖动时给网球增加轻微放大反馈（`.is-dragging { transform: scale(1.12); }`），并增大标尺触控热区（`112rpx` 高）与左侧已选进度高亮线条。
+> 需求目标：严格按照 `.antigravity/rules.md` 流程，运行项目测试、定位失败或异常项，待确认后通过 Aider 指挥 DeepSeek 完成修复并输出最终验收报告。
 
 ---
 
-## 二、任务拆解与验收标准
+## 一、首轮 QA 测试执行结果（修复前）
 
-### Task 1：重构「打了多久」网球标尺滑块为 60fps 触控磁吸控制器
-- **涉及文件**：
-  - `src/pages/record/index.vue`
-- **新增/更新状态与函数签名**：
-  - `isRulerDragging = ref(false)`、`dragPercent = ref(null)`
-  - `displayBallPercent = computed(() => (isRulerDragging.value && dragPercent.value !== null ? dragPercent.value : ballLeftPercent.value))`
-  - `rulerRect = { left: 0, width: 0 }`（按下时通过 `uni.createSelectorQuery().in(instance).select('.td-ruler-visual').boundingClientRect(...)` 缓存）
-  - `updateDurationByClientX(clientX, isFinal = false)`：根据 `clientX` 实时更新 `dragPercent`，仅在跨 15 分钟刻度时更新 `durationMinutes` 与 `syncDurationAndSlot()`；
-  - `onRulerTouchStart(e)`、`onRulerTouchMove(e)`（`@touchmove.stop.prevent`）、`onRulerTouchEnd()`、`onRulerMouseDown(e)`（H5 桌面鼠标兼容，并在 `onBeforeUnmount` 清理监听）；
-  - 移除旧的 `<slider class="td-native-slider">` 与 `onDurationSliderChange`。
-- **验收标准**：
-  - 微信小程序与 H5 下，拖动网球或点击标尺任意位置均像素级跟手顺滑，无卡顿、无回弹抖动、不触发页面上下滚动；
-  - 松手后网球精准磁吸对齐至对应 15 分钟刻度（`15 分钟 ~ 4 小时`），时长文案、顶部摘要、起止时段与预计消耗实时同步；
-  - 游客态点击/拖动标尺仍正常拦截跳转登录页；遵守 WXML 规范。
+| 检查项 | 执行命令 | 结果 | 说明 |
+| --- | --- | --- | --- |
+| Python 自包含测试 | `python3 test_utils.py` | **通过** (exit 0) | 4 个合法号码 + 14 个非法输入，共 18 项断言全部通过 |
+| Pytest 自动发现 | `pytest -v` | **异常 / 0 用例** (exit 5) | `collected 0 items`；`test_utils.py` 仅定义了 `run_tests()`，未暴露 `test_*` 函数 |
+| 微信小程序构建 | `npm run build:mp-weixin` | **通过** (exit 0) | `dist/build/mp-weixin` 编译通过，无报错 |
+| H5 构建 | `npm run build:h5` | **通过** (exit 0) | `dist/build/h5` 编译通过，无报错 |
+| 前端单元测试 | `package.json` `scripts` | **缺失** | 未配置 `test` 脚本及 JS/Vue 单元测试用例 |
+| Aider 工具链检查 | `which aider` | **未安装** | `$DEEPSEEK_API_KEY` 已就绪，但当前环境尚未安装 `aider` CLI |
+
+---
+
+## 二、任务拆解与最终验收状态
+
+### Task 1：准备 Aider 执行环境（前置条件）
+- **操作内容**：通过 `uv tool install --python 3.12 aider-chat` 安装 `aider-chat 0.86.2`（位于 `~/.local/bin/aider`）。
+- **验收标准**：`aider --version` 正常输出 `aider 0.86.2`。
 - **状态**：`[x] 已完成`
 
-### Task 2：微信小程序构建校验、移动端浏览器拖动 QA 与 Git 推送
-- **验证项**：
-  1. `npm run build:mp-weixin` + WXML / JSON / WXSS 静态校验（确认 `record/index.wxml` 包含 `catchtouchmove`）；
-  2. 移动端浏览器（`375×812`）QA：
-     - 验证连续拖动网球从左侧滑至右侧（多步 `mousemove`），网球实时跟手移动、时长文案实时变化（如 `1 小时` → `2 小时 45 分钟` → `3 小时 30 分钟`）、松手后精准对齐刻度、0 JS 报错；
-     - 验证点击标尺任意刻度位置可直接跳转对应时长；
-  3. 更新 `TASKS.md`、提交代码并推送至 `origin main`。
+### Task 2：修复 `test_utils.py` 以兼容 `pytest` 自动发现（通过 Aider 派发 DeepSeek）
+- **目标文件**：`test_utils.py`
+- **函数签名**：
+  - `is_valid_phone(phone: str) -> bool`（保持不变）
+  - `test_valid_phone_numbers() -> None`（新增）
+  - `test_invalid_phone_inputs() -> None`（新增）
+  - `run_tests() -> None`（保留并调用上述两个测试函数）
+- **验收结果**：
+  - `pytest -v`：收集 2 项并全部通过（`2 passed in 0.04s`，exit 0）；
+  - `python3 test_utils.py`：18 项断言全部通过（exit 0）。
+- **状态**：`[x] 已完成`
+
+### Task 3：为前端工具模块补充 Node 单元测试并接入 `npm test`（通过 Aider 派发 DeepSeek）
+- **目标文件**：`tests/utils.test.mjs`、`package.json`
+- **覆盖函数签名**：
+  - `src/utils/location.js`：`calculateDistanceMeters`、`resolveNearestCity`、`resolveCityByKeyword`、`formatDistance`
+  - `src/utils/auth.js`：`deriveWeChatUid`
+  - `src/utils/store.js`：`formatMonthDayCN`、`formatDotDate`、`formatMoney`、`formatDurationVerbose`
+- **QA 审查与打回修复记录**：
+  - 首轮生成后运行 `node --test tests/utils.test.mjs`：36 通过 / 3 失败（`resolveNearestCity` 阈值测试传入了距中心 0m 的精确坐标、`formatMonthDayCN('')` 实际返回 `'undefined月undefined日'`、`formatMoney('abc')` 实际返回 `'NaN'`）；
+  - 按规则第 5 条整理修改意见通过 Aider 打回 DeepSeek 修正后复测：**9 suites, 40/40 passed, 0 failed**。
+- **验收结果**：
+  - `npm test`：9 个测试套件共 40 项用例全部通过（exit 0）；
+  - `npm run build:mp-weixin` & `npm run build:h5`：双端构建全部通过（exit 0）。
 - **状态**：`[x] 已完成`
